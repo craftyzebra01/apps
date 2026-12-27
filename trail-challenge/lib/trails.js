@@ -169,7 +169,8 @@ const LONG = { N: 'north', NE: 'northeast', E: 'east', SE: 'southeast', S: 'sout
 /** Plain-language facts. Says so when the map doesn't list something. */
 export function describe(t) {
   const paved = t.surface === 'paved' || (!t.surface && t.subclass === 'cycleway');
-  const surface = t.surface === 'paved' ? 'Paved' : t.surface === 'unpaved' ? 'Unpaved' : paved ? 'Probably paved' : 'Probably dirt';
+  const clash = (t.surface === 'paved' && /unpaved/i.test(t.name || '')) || (t.surface === 'unpaved' && /\bpaved/i.test(t.name || ''));
+  const surface = clash ? 'Unclear' : t.surface === 'paved' ? 'Paved' : t.surface === 'unpaved' ? 'Unpaved' : paved ? 'Probably paved' : 'Probably dirt';
   const first = t.pts[0], last = t.pts[t.pts.length - 1], straight = gap(first, last);
   const w = wind((Math.atan2(last[0] - first[0], first[1] - last[1]) * 180) / Math.PI);
   const ends = t.loop ? 'It’s a loop' : ['Meets other paths at both ends', 'One end stops on this map', 'Both ends stop on this map'][t.deadEnds];
@@ -181,6 +182,7 @@ export function describe(t) {
   else if (t.beside >= 0.5) about.push('Runs along the river.');
   else if (t.toRiver < 40) about.push('Gets close to the river.');
   if (t.length > 150 && !t.loop) about.push(t.length / Math.max(straight, 1) > 1.35 ? 'Winding.' : 'Fairly direct.');
+  if (clash) about.push(`The name says ${t.surface === 'paved' ? 'unpaved' : 'paved'}, but the map lists it as ${t.surface}.`);
   if (t.bicycle === 'no') about.push('Listed as no bikes.');
   else if (['yes', 'designated', 'permissive'].includes(t.bicycle) || t.subclass === 'cycleway') about.push('Listed as open to bikes.');
   if (['yes', 'designated', 'permissive'].includes(t.horse)) about.push('You may meet horses.');

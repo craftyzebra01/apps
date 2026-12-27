@@ -74,8 +74,15 @@ async function load() {
   const local = paths.filter((l) => l.pts.some(([x, y]) => x >= x0 && x <= x1 && y >= y0 && y <= y1));
   local.forEach((l) => {
     const probe = samples(l.pts, 25);
-    const found = names.find((nm) => probe.filter((p) => nearestOn(nm.pts, p) < 4).length > probe.length / 2);
-    if (found) l.name = found.name;
+    // Trails can run side by side, so take the name that sits closest along the way.
+    const scores = new Map();
+    for (const p of probe) {
+      let best = null, close = 4;
+      for (const nm of names) { const d = nearestOn(nm.pts, p); if (d < close) { close = d; best = nm.name; } }
+      if (best) scores.set(best, (scores.get(best) || 0) + 1);
+    }
+    const [top] = [...scores].sort((a, b) => b[1] - a[1]);
+    if (top && top[1] > probe.length / 2) l.name = top[0];
   });
   return buildStretches(local).map((t, id) => {
     const probe = samples(t.pts, 15);

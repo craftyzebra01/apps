@@ -35,6 +35,11 @@ test('descriptions are honest about missing facts', () => {
   assert.match(d.direction, /^(North to south|South to north)$/);
   assert.equal(d.about, 'Mostly in the woods. Fairly direct.');
 });
+test('a name that disagrees with the surface is flagged', () => {
+  const [t] = buildStretches([{ pts: [[0, 0], [0, -400]], subclass: 'path', surface: 'paved', name: 'Yellow Unpaved Trail' }]);
+  assert.equal(describe({ ...t, wooded: 1, beside: 0, toRiver: 200 }).surface, 'Unclear');
+  assert.equal(describe({ ...t, name: 'Red Paved Trail', wooded: 1, beside: 0, toRiver: 200 }).surface, 'Paved');
+});
 test('geometry helpers', () => {
   assert.equal(samples([[0, 0], [40, 0]], 15).length, 3);
   assert.equal(nearestOn([[0, 0], [10, 0]], [5, 7]), 7);

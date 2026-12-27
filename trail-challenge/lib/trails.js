@@ -177,7 +177,7 @@ export function describe(t) {
   const about = [];
   if (t.wooded >= 0.7) about.push('Mostly in the woods.');
   else if (t.wooded >= 0.25) about.push('Partly in the woods.');
-  else about.push('Mostly in the open.');
+  // Unmapped woods are common, so a low number says nothing about open ground.
   if (t.crosses) about.push('Crosses the river.');
   else if (t.beside >= 0.5) about.push('Runs along the river.');
   else if (t.toRiver < 40) about.push('Gets close to the river.');

@@ -8,6 +8,8 @@ import { askForCompass, watchHeading } from '../lib/heading';
 import { saveApp } from '../lib/offline';
 import { mapStyle } from '../lib/style';
 import { mapProtocol, savedOn, saveArea } from '../lib/tiles';
+import { getTrails, metersTo, trailNear } from '../lib/trailData';
+import { describe } from '../lib/trails';
 
 const TOOLS = [
   ['map', 'Map', 'Trails, river and roads'],
@@ -44,6 +46,54 @@ function Dial({ heading, big }) {
   );
 }
 
+function Credit() {
+  return <p className="credit"><a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noreferrer">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a></p>;
+}
+
+function TrailCard({ trail, from, onList, onClose }) {
+  const d = describe(trail);
+  return (
+    <>
+      <h2>{d.title}</h2>
+      <dl className="facts">
+        <div><dt>Length</dt><dd>{distanceText(trail.length)}</dd></div>
+        <div><dt>Walk</dt><dd>About {d.minutes} min</dd></div>
+        <div><dt>Surface</dt><dd>{d.surface}</dd></div>
+        <div><dt>Direction</dt><dd>{d.direction}</dd></div>
+      </dl>
+      <p>{d.about} {d.ends}.{from != null && ` ${from < 25 ? 'You’re on it now.' : `${distanceText(from)} from you in a straight line.`}`}</p>
+      {d.system && <p>{d.system}</p>}
+      <p className="note soft">Length is for the highlighted stretch. The map can’t confirm a trail is official or open, so follow the signs. <a href={AREA.rules} target="_blank" rel="noreferrer">Harms Woods page</a></p>
+      <div className="pair">
+        <button type="button" className="btn" onClick={onList}>All trails</button>
+        <button type="button" className="btn light" onClick={onClose}>Done</button>
+      </div>
+    </>
+  );
+}
+
+function TrailList({ trails, failed, onPick, onRetry, onClose }) {
+  return (
+    <>
+      <h2>Trails here</h2>
+      {failed && <><p className="warn" role="alert">Trail details need signal, or a saved area.</p><button type="button" className="btn" onClick={onRetry}>Try again</button></>}
+      {!failed && !trails && <p role="status">Loading trails</p>}
+      {trails && (
+        <>
+          <p className="note soft">Longest stretches first. Tap any trail on the map to see the shorter ones.</p>
+          <div className="list">
+            {[...trails].sort((a, b) => b.length - a.length).slice(0, 25).map((t) => {
+              const d = describe(t);
+              return <button key={t.id} type="button" className="row" onClick={() => onPick(t)}><span>{d.title}<small>{d.surface}. {d.direction}</small></span><b>{distanceText(t.length)}</b></button>;
+            })}
+          </div>
+        </>
+      )}
+      <button type="button" className="btn light" onClick={onClose}>Done</button>
+    </>
+  );
+}
+
 export default function TrailApp() {
   const box = useRef(null);
   const map = useRef(null);
@@ -65,7 +115,29 @@ export default function TrailApp() {
   const [installTip, setInstallTip] = useState(false);
   const [copied, setCopied] = useState(false);
   const [round, setRound] = useState(0);
+  const [trails, setTrails] = useState(null);
+  const [trailsFailed, setTrailsFailed] = useState(false);
+  const [picked, setPicked] = useState(null);
+  const pick = useRef(null);
   const navigating = screen === 'nav';
+
+  const loadTrails = useCallback(async () => {
+    setTrailsFailed(false);
+    try {
+      const list = await getTrails();
+      setTrails(list);
+      return list;
+    } catch {
+      setTrailsFailed(true);
+      return null;
+    }
+  }, []);
+  const choose = useCallback((trail) => {
+    pick.current = trail;
+    setPicked(trail);
+    setSheet(trail ? 'trail' : null);
+    map.current?.getSource('picked')?.setData(trail ? trail.line : EMPTY);
+  }, []);
 
   const showArea = useCallback((animate = true) => {
     const m = map.current;
@@ -97,11 +169,22 @@ export default function TrailApp() {
       if (m.getSource('you')) return;
       const { pos } = live.current;
       m.addSource('you', { type: 'geojson', data: pos ? circle(pos.at, Math.min(pos.accuracy, 2000)) : EMPTY });
+      m.addSource('picked', { type: 'geojson', data: pick.current ? pick.current.line : EMPTY });
+      const wide = (a, b, c) => ['interpolate', ['exponential', 1.5], ['zoom'], 13, a, 16, b, 19, c];
+      const round = { 'line-cap': 'round', 'line-join': 'round' };
+      m.addLayer({ id: 'picked-edge', type: 'line', source: 'picked', layout: round, paint: { 'line-color': '#FFFFFF', 'line-width': wide(8, 12, 26) } }, 'road-name');
+      m.addLayer({ id: 'picked', type: 'line', source: 'picked', layout: round, paint: { 'line-color': '#E0531F', 'line-width': wide(5, 8, 19) } }, 'road-name');
       m.addLayer({ id: 'you', type: 'fill', source: 'you', paint: { 'fill-color': '#4DA3FF', 'fill-opacity': 0.18 } }, 'road-name');
     };
     m.on('style.load', addYou);
     m.on('error', (e) => { if (!navigator.onLine || /fetch|service/i.test(e.error?.message || '')) setMapProblem('Some of the map couldn’t load. It needs signal, or a saved area.'); });
     m.on('sourcedata', (e) => { if (e.sourceId === 'map' && e.tile?.state === 'loaded') setMapProblem(''); });
+    m.on('click', async (e) => {
+      const list = await loadTrails();
+      if (!list) { setSheet('list'); return; }
+      const perPixel = (40075017 * Math.cos((e.lngLat.lat * Math.PI) / 180)) / (512 * 2 ** m.getZoom());
+      choose(trailNear(list, e.lngLat.toArray(), perPixel * 24));
+    });
     m.on('dragstart', (e) => { if (e.originalEvent) setFollowing(false); });
     const el = box.current;
     const down = () => { live.current.touching = true; };
@@ -115,6 +198,7 @@ export default function TrailApp() {
     you.innerHTML = '<svg viewBox="0 0 60 60" aria-hidden="true"><path class="you-arrow" d="M30 5L49 50L30 41L11 50Z"/><circle class="you-dot" cx="30" cy="30" r="12"/></svg>';
     marker.current = new maplibregl.Marker({ element: you, rotationAlignment: 'map', pitchAlignment: 'map' });
     showArea(false);
+    loadTrails();
 
     savedOn().then(setSaved).catch(() => {});
     const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
@@ -122,7 +206,7 @@ export default function TrailApp() {
     const keep = () => saveApp().catch(() => {});
     if (document.readyState === 'complete') keep(); else addEventListener('load', keep, { once: true });
     return () => { removeEventListener('load', keep); m.remove(); map.current = null; };
-  }, [showArea]);
+  }, [showArea, loadTrails, choose]);
 
   useEffect(() => {
     document.documentElement.dataset.bright = bright ? '1' : '0';
@@ -207,10 +291,11 @@ export default function TrailApp() {
     setFollowing(true);
     setProblem(null);
     setScreen('nav');
+    choose(null);
   };
   const end = () => {
     setScreen('home');
-    setSheet(null);
+    choose(null);
     setFix(null);
     live.current.pos = null;
     live.current.heading = null;
@@ -224,6 +309,7 @@ export default function TrailApp() {
     if (key === 'gps' && !tools.gps) setFollowing(true);
   };
   const lost = () => {
+    choose(null);
     setTools(ALL_ON);
     setFollowing(true);
     setSheet('lost');
@@ -246,6 +332,15 @@ export default function TrailApp() {
     }
     setSaving(null);
   };
+  const pickFromList = (t) => {
+    choose(t);
+    const m = map.current;
+    if (!m) return;
+    const box2 = t.line.geometry.coordinates.reduce((b, c) => b.extend(c), new maplibregl.LngLatBounds());
+    setFollowing(false);
+    m.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
+    m.fitBounds(box2, { padding: { top: 130, bottom: Math.min(430, innerHeight * 0.52), left: 40, right: 40 }, maxZoom: 17, bearing: 0, pitch: 0, animate: !matchMedia('(prefers-reduced-motion: reduce)').matches });
+  };
   const place = fix && `${fix.at[1].toFixed(5)}, ${fix.at[0].toFixed(5)}`;
   const share = async () => {
     const text = `I’m at ${place} https://maps.apple.com/?ll=${fix.at[1].toFixed(5)},${fix.at[0].toFixed(5)}&q=My%20position`;
@@ -259,6 +354,9 @@ export default function TrailApp() {
   const stale = age > 20000;
   const away = fix ? meters(fix.at, AREA.center) : 0;
   const far = away > 2500;
+  const trailSheet = sheet === 'trail' && picked
+    ? <TrailCard trail={picked} from={navigating && tools.gps && fix && !far ? metersTo(picked, fix.at) : null} onList={() => { choose(null); setSheet('list'); }} onClose={() => choose(null)} />
+    : sheet === 'list' ? <TrailList trails={trails} failed={trailsFailed} onPick={pickFromList} onRetry={loadTrails} onClose={() => setSheet(null)} /> : null;
   const facing = heading == null ? null : `${heading}° ${wind(heading)}`;
   let top, detail;
   if (problem === 1) [top, detail] = ['Location is off', LOCATION_HELP[1]];
@@ -279,20 +377,26 @@ export default function TrailApp() {
             <h1>{AREA.name}</h1>
             <p>{AREA.place}</p>
           </header>
+          {trailSheet ? <section className="sheet" aria-label="Trail details">{trailSheet}</section> : (
           <section className="sheet" aria-label="Get ready">
             {mapProblem && <p className="warn" role="status">{mapProblem}</p>}
             <div className="key" aria-label="Map key">
               <span><i className="k-paved" />Paved</span><span><i className="k-dirt" />Dirt</span><span><i className="k-water" />River</span>
             </div>
-            <p className="note">The map may show paths that aren’t official. Stay on the marked trails.</p>
+            <p className="note">Tap a trail for details. Some paths here may not be official, so stay on the marked ones.</p>
             {installTip && <p className="note"><b>First:</b> tap Share, then Add to Home Screen. Open it from there, then save the area.</p>}
             <button type="button" className="btn main" onClick={start}>Start</button>
-            <button type="button" className="btn" onClick={save} disabled={saving != null}>
-              {saving != null ? `Saving ${Math.round(saving * 100)}%` : saved ? 'Saved for offline. Save again' : 'Save for offline'}
-            </button>
+            <div className="pair">
+              <button type="button" className="btn" onClick={() => setSheet('list')}>All trails</button>
+              <button type="button" className="btn" onClick={save} disabled={saving != null}>
+                {saving != null ? `Saving ${Math.round(saving * 100)}%` : saved ? 'Save again' : 'Save for offline'}
+              </button>
+            </div>
+            {saved && saving == null && <p className="note soft">Saved on this phone for use without signal.</p>}
             {saveProblem && <p className="warn" role="alert">{saveProblem}</p>}
-            <p className="credit"><a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noreferrer">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a></p>
+            <Credit />
           </section>
+          )}
         </>
       )}
 
@@ -317,8 +421,9 @@ export default function TrailApp() {
             </div>
           )}
 
-          <section className="sheet" aria-label={sheet === 'tools' ? 'Navigation tools' : sheet === 'lost' ? 'Where you are' : 'Controls'}>
-            {!sheet && tools.map && <p className="credit"><a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noreferrer">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a></p>}
+          <section className="sheet" aria-label={sheet === 'tools' ? 'Navigation tools' : sheet === 'lost' ? 'Where you are' : trailSheet ? 'Trail details' : 'Controls'}>
+            {!sheet && tools.map && <Credit />}
+            {trailSheet}
             {sheet === 'tools' && (
               <>
                 <h2>Navigation tools</h2>
@@ -345,7 +450,7 @@ export default function TrailApp() {
                 </div>
               </>
             )}
-            {sheet
+            {trailSheet ? null : sheet
               ? <button type="button" className="btn light" onClick={() => setSheet(null)}>Done</button>
               : (
                 <div className="trio">

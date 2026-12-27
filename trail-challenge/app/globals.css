@@ -56,6 +56,14 @@ button, a { font: inherit; color: inherit; -webkit-tap-highlight-color: transpar
 .btn.small { justify-self: start; min-height: 44px; margin-top: 6px; }
 .trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.soft { color: var(--soft); }
+.note a { color: var(--ink); }
+.facts { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+.facts dt { font-size: 15px; color: var(--soft); }
+.facts dd { margin: 0; font-size: 19px; font-weight: 600; }
+.list { display: grid; max-height: 46vh; overflow-y: auto; overscroll-behavior: contain; }
+.row b { flex: none; font-size: 18px; font-variant-numeric: tabular-nums; }
+
 .coords { font-size: 34px; font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; }
 
 .row { display: flex; justify-content: space-between; align-items: center; gap: 14px; min-height: 54px; padding: 4px 0; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; font-size: 18px; font-weight: 600; cursor: pointer; }

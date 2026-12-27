@@ -36,10 +36,15 @@ async function fromPhone(path) {
   return hit ? hit.arrayBuffer() : null;
 }
 
-/** MapLibre asks for trail://… addresses; saved copies are used before the network. */
+/** One piece of map data: the saved copy if there is one, otherwise the network. */
+export async function mapData(path, signal) {
+  return (await fromPhone(path)) ?? download(path, signal);
+}
+
+/** MapLibre asks for trail://… addresses. */
 export async function mapProtocol({ url }, abort) {
   const path = decodeURIComponent(url.replace('trail://', ''));
-  return { data: (await fromPhone(path)) ?? (await download(path, abort.signal)) };
+  return { data: await mapData(path, abort.signal) };
 }
 
 export async function savedOn() {

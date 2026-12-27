@@ -387,7 +387,7 @@ export default function TrailApp() {
             {installTip && <p className="note"><b>First:</b> tap Share, then Add to Home Screen. Open it from there, then save the area.</p>}
             <button type="button" className="btn main" onClick={start}>Start</button>
             <div className="pair">
-              <button type="button" className="btn" onClick={() => setSheet('list')}>All trails</button>
+              <button type="button" className="btn" onClick={() => { setSheet('list'); if (!trails) loadTrails(); }}>All trails</button>
               <button type="button" className="btn" onClick={save} disabled={saving != null}>
                 {saving != null ? `Saving ${Math.round(saving * 100)}%` : saved ? 'Save again' : 'Save for offline'}
               </button>

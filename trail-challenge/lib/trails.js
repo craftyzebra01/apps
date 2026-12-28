@@ -134,11 +134,6 @@ export function buildStretches(input) {
   });
 }
 
-/** The same stretch, walked the other way. */
-export function flipped(t) {
-  return { ...t, pts: [...t.pts].reverse(), stops: [...t.stops].reverse(), goesOn: [...t.goesOn].reverse() };
-}
-
 /** One circle for each place where stretches begin or end. Tiny connectors are left out. */
 export function endPoints(stretches, shortest = 30) {
   const out = [];

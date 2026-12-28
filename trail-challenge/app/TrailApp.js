@@ -8,7 +8,7 @@ import { askForCompass, watchHeading } from '../lib/heading';
 import { saveApp } from '../lib/offline';
 import { mapStyle } from '../lib/style';
 import { mapProtocol, savedOn, saveArea } from '../lib/tiles';
-import { allEnds, getTrails, metersTo, pickedEnds, startNear, trailNear } from '../lib/trailData';
+import { allEnds, getTrails, metersTo, pickedEnds, trailNear } from '../lib/trailData';
 import { describe } from '../lib/trails';
 
 const TOOLS = [
@@ -50,7 +50,7 @@ function Credit() {
   return <p className="credit"><a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noreferrer">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a></p>;
 }
 
-function TrailCard({ trail, from, nearStart, onList, onClose }) {
+function TrailCard({ trail, from, onList, onClose }) {
   const d = describe(trail);
   return (
     <>
@@ -63,7 +63,6 @@ function TrailCard({ trail, from, nearStart, onList, onClose }) {
       </dl>
       <p>{d.about} {d.ends}.{from != null && ` ${from < 25 ? 'You’re on it now.' : `${distanceText(from)} from you in a straight line.`}`}</p>
       {d.system && <p>{d.system}</p>}
-      {!trail.loop && !trail.goesOn.some(Boolean) && <p>{nearStart ? 'Start is the end closest to you.' : 'You can start from either end.'}</p>}
       <p className="note soft">Length is for the highlighted stretch. The map can’t confirm a trail is official or open, so follow the signs. <a href={AREA.rules} target="_blank" rel="noreferrer">Harms Woods page</a></p>
       <div className="pair">
         <button type="button" className="btn" onClick={onList}>All trails</button>
@@ -121,7 +120,6 @@ export default function TrailApp() {
   const [picked, setPicked] = useState(null);
   const pick = useRef(null);
   const ends = useRef(EMPTY);
-  const showsMe = useRef(false);
   const navigating = screen === 'nav';
 
   const loadTrails = useCallback(async () => {
@@ -137,11 +135,7 @@ export default function TrailApp() {
       return null;
     }
   }, []);
-  const choose = useCallback((found) => {
-    // Only use the walker's position when they have left it switched on.
-    const { pos } = live.current;
-    const near = found && pos && showsMe.current && metersTo(found, pos.at) < 2500;
-    const trail = near ? { ...startNear(found, pos.at), nearStart: true } : found;
+  const choose = useCallback((trail) => {
     pick.current = trail;
     setPicked(trail);
     setSheet(trail ? 'trail' : null);
@@ -187,8 +181,7 @@ export default function TrailApp() {
       m.addSource('ends', { type: 'geojson', data: ends.current });
       m.addSource('picked-ends', { type: 'geojson', data: pick.current ? pickedEnds(pick.current) : EMPTY });
       m.addLayer({ id: 'ends', type: 'circle', source: 'ends', minzoom: 12.5, paint: { 'circle-radius': wide(2.4, 5, 10), 'circle-color': '#FFFFFF', 'circle-stroke-color': '#0E1513', 'circle-stroke-width': wide(1, 2, 3) } });
-      m.addLayer({ id: 'picked-ends', type: 'circle', source: 'picked-ends', paint: { 'circle-radius': wide(8, 10, 15), 'circle-color': ['match', ['get', 'kind'], 'start', '#3CCB7F', 'end', '#0E1513', '#8A978F'], 'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 3 } });
-      m.addLayer({ id: 'picked-names', type: 'symbol', source: 'picked-ends', layout: { 'text-field': ['get', 'label'], 'text-font': ['Noto Sans Bold'], 'text-size': 15, 'text-variable-anchor': ['left', 'right', 'bottom', 'top'], 'text-radial-offset': 1.1, 'text-justify': 'auto', 'text-allow-overlap': true }, paint: { 'text-color': '#FFFFFF', 'text-halo-color': '#0E1513', 'text-halo-width': 2 } });
+      m.addLayer({ id: 'picked-ends', type: 'circle', source: 'picked-ends', paint: { 'circle-radius': wide(8, 10, 15), 'circle-color': '#3CCB7F', 'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 3 } });
       m.addLayer({ id: 'you', type: 'fill', source: 'you', paint: { 'fill-color': '#4DA3FF', 'fill-opacity': 0.18 } }, 'road-name');
     };
     m.on('style.load', addYou);
@@ -226,8 +219,6 @@ export default function TrailApp() {
   useEffect(() => {
     document.documentElement.dataset.bright = bright ? '1' : '0';
   }, [bright]);
-
-  useEffect(() => { showsMe.current = navigating && tools.gps; }, [navigating, tools.gps]);
 
   // Position, compass and keeping the screen awake only run while navigating.
   useEffect(() => {
@@ -372,7 +363,7 @@ export default function TrailApp() {
   const away = fix ? meters(fix.at, AREA.center) : 0;
   const far = away > 2500;
   const trailSheet = sheet === 'trail' && picked
-    ? <TrailCard trail={picked} nearStart={picked.nearStart} from={navigating && tools.gps && fix && !far ? metersTo(picked, fix.at) : null} onList={() => { choose(null); setSheet('list'); }} onClose={() => choose(null)} />
+    ? <TrailCard trail={picked} from={navigating && tools.gps && fix && !far ? metersTo(picked, fix.at) : null} onList={() => { choose(null); setSheet('list'); }} onClose={() => choose(null)} />
     : sheet === 'list' ? <TrailList trails={trails} failed={trailsFailed} onPick={pickFromList} onRetry={loadTrails} onClose={() => setSheet(null)} /> : null;
   const facing = heading == null ? null : `${heading}° ${wind(heading)}`;
   let top, detail;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildStretches, describe, endPoints, flipped, inside, nearestOn, samples } from './trails.js';
+import { buildStretches, describe, endPoints, inside, nearestOn, samples } from './trails.js';
 
 const line = (pts, extra) => ({ pts, subclass: 'path', surface: 'unpaved', ...extra });
 const lengths = (list) => list.map((t) => Math.round(t.length)).sort((a, b) => a - b);
@@ -34,7 +34,6 @@ test('descriptions are honest about missing facts', () => {
   assert.equal(d.minutes, 5);
   // y grows southwards, so -400 is the north end.
   assert.equal(d.direction, t.pts[0][1] === 0 ? 'South to north' : 'North to south');
-  assert.notEqual(describe({ ...flipped(t), wooded: 1, beside: 0, toRiver: 200 }).direction, d.direction);
   assert.equal(d.about, 'Mostly in the woods. Fairly direct.');
 });
 test('a name that disagrees with the surface is flagged', () => {
@@ -55,9 +54,9 @@ test('each stretch gets a circle at both ends, shared at forks', () => {
   out.forEach((t) => { if (t.pts.some((p) => p[0] === 0)) t.goesOn[t.pts[0][0] === 0 ? 0 : 1] = true; });
   assert.equal(endPoints(out).length, 3);
 });
-test('stops belong to the right end, and flip with the trail', () => {
+test('stops belong to the right end', () => {
   const out = buildStretches([line([[0, 0], [300, 0]]), line([[150, 1], [150, 90]])]);
-  for (const t of [...out, ...out.map(flipped)]) {
+  for (const t of out) {
     const forkFirst = Math.hypot(t.pts[0][0] - 150, t.pts[0][1]) < 3;
     assert.deepEqual(t.stops, forkFirst ? [false, true] : [true, false]);
   }

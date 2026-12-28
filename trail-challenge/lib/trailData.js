@@ -3,7 +3,7 @@ import Pbf from 'pbf';
 import { AREA } from './area';
 import { tilesFor } from './geo';
 import { mapData } from './tiles';
-import { buildStretches, endPoints, flipped, inside, nearestOn, samples } from './trails';
+import { buildStretches, endPoints, inside, nearestOn, samples } from './trails';
 
 const Z = 14;
 const SIZE = 4096;
@@ -137,28 +137,15 @@ export function trailNear(list, lngLat, reach) {
   }
   return best;
 }
-const point = (p, properties = {}) => ({ type: 'Feature', properties, geometry: { type: 'Point', coordinates: toLngLat(p) } });
+const point = (p) => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: toLngLat(p) } });
 
 /** Small circles for every start and end on the map. */
 export const allEnds = (list) => ({ type: 'FeatureCollection', features: endPoints(list).map((p) => point(p)) });
 
-/** The labelled circles for the chosen stretch. */
+/** The matching circles at both ends of the chosen stretch. A loop has one. */
 export function pickedEnds(t) {
-  const first = t.pts[0], last = t.pts[t.pts.length - 1];
-  const features = t.loop
-    ? [point(first, { kind: 'start', label: 'Start and end' })]
-    : [
-      point(last, t.goesOn[1] ? { kind: 'more', label: 'Goes on' } : { kind: 'end', label: 'End' }),
-      point(first, t.goesOn[0] ? { kind: 'more', label: 'Goes on' } : { kind: 'start', label: 'Start' }),
-    ];
-  return { type: 'FeatureCollection', features };
-}
-
-/** Puts the start at whichever end is closer to the walker. */
-export function startNear(t, lngLat) {
-  if (t.loop) return t;
-  const p = toMeters(lngLat), away = (q) => Math.hypot(q[0] - p[0], q[1] - p[1]);
-  return away(t.pts[t.pts.length - 1]) < away(t.pts[0]) ? flipped(t) : t;
+  const ends = t.loop ? [t.pts[0]] : [t.pts[0], t.pts[t.pts.length - 1]];
+  return { type: 'FeatureCollection', features: ends.map((p) => point(p)) };
 }
 
 export const metersTo = (trail, lngLat) => nearestOn(trail.pts, toMeters(lngLat));

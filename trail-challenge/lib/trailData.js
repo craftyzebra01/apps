@@ -3,6 +3,7 @@ import Pbf from 'pbf';
 import { AREA } from './area';
 import { tilesFor } from './geo';
 import { mapData } from './tiles';
+import { buildWorld } from './world';
 import { buildStretches, endPoints, inside, nearestOn, samples } from './trails';
 
 const Z = 14;
@@ -45,7 +46,7 @@ function trim(line) {
 }
 
 async function load() {
-  const paths = [], names = [], rivers = [], woods = [];
+  const paths = [], names = [], rivers = [], woods = [], roads = [], waters = [], parks = [];
   await Promise.all(tilesFor(AREA.save, Z, Z).map(async ([, tx, ty]) => {
     const data = await mapData(`tile/${Z}/${tx}/${ty}`);
     if (!data.byteLength) return;
@@ -62,6 +63,12 @@ async function load() {
     each('transportation', (f, shape) => {
       if (f.type === 2 && ['path', 'track'].includes(f.properties.class) && f.properties.subclass !== 'platform') lines(shape()).forEach((pts) => paths.push({ ...f.properties, name: undefined, pts }));
     });
+    each('transportation', (f, shape) => {
+      if (f.type === 2 && ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service'].includes(f.properties.class)) lines(shape()).forEach((pts) => roads.push({ class: f.properties.class, pts }));
+    });
+    const rings = (shape) => shape.map((r) => r.map((p) => place([p.x, p.y])));
+    each('water', (f, shape) => { if (f.type === 3) waters.push({ rings: rings(shape()) }); });
+    each('park', (f, shape) => { if (f.type === 3) parks.push({ rings: rings(shape()) }); });
     each('transportation_name', (f, shape) => {
       const { name, class: kind } = f.properties;
       if (f.type === 2 && name && ['path', 'track'].includes(kind)) lines(shape()).forEach((pts) => names.push({ name, pts }));
@@ -98,7 +105,7 @@ async function load() {
     const x = p[0] / METERS / SIZE + OX, y = (p[1] / METERS + OY) / SIZE, near = 3 / METERS / SIZE;
     return x < box[0][0] + near || x > box[1][0] + 1 - near || y < box[0][1] + near || y > box[1][1] + 1 - near;
   };
-  return buildStretches(local).map((t, id) => {
+  const stretches = buildStretches(local).map((t, id) => {
     const goesOn = [t.pts[0], t.pts[t.pts.length - 1]].map((p, i) => t.stops[i] && (atEdge(p) || outside.some((l) => nearestOn(l.pts, p) < 3)));
     const probe = samples(t.pts, 15);
     const away = probe.map((p) => Math.min(Infinity, ...rivers.map((r) => nearestOn(r, p))));
@@ -119,10 +126,11 @@ async function load() {
       line: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: t.pts.map(toLngLat) } },
     };
   });
+  return { stretches, world: buildWorld({ paths, roads, rivers, waters, woods, parks }) };
 }
 
 let trails;
-/** Worked out once, from saved map data when there is some. */
+/** Stretches and ground, worked out once, from saved map data when there is some. */
 export function getTrails() {
   trails ||= load().catch((e) => { trails = undefined; throw e; });
   return trails;

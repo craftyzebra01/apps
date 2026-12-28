@@ -8,8 +8,10 @@ import { askForCompass, watchHeading } from '../lib/heading';
 import { saveApp } from '../lib/offline';
 import { mapStyle } from '../lib/style';
 import { mapProtocol, savedOn, saveArea } from '../lib/tiles';
-import { allEnds, getTrails, metersTo, pickedEnds, trailNear } from '../lib/trailData';
+import { allEnds, getTrails, metersTo, pickedEnds, toLngLat, trailNear } from '../lib/trailData';
 import { describe } from '../lib/trails';
+import ManualPad from './ManualPad';
+import TrailView from './TrailView';
 
 const TOOLS = [
   ['map', 'Map', 'Trails, river and roads'],
@@ -50,7 +52,7 @@ function Credit() {
   return <p className="credit"><a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noreferrer">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a></p>;
 }
 
-function TrailCard({ trail, from, onList, onClose }) {
+function TrailCard({ trail, from, onWalk, onList, onClose }) {
   const d = describe(trail);
   return (
     <>
@@ -64,6 +66,7 @@ function TrailCard({ trail, from, onList, onClose }) {
       <p>{d.about} {d.ends}.{from != null && ` ${from < 25 ? 'You’re on it now.' : `${distanceText(from)} from you in a straight line.`}`}</p>
       {d.system && <p>{d.system}</p>}
       <p className="note soft">Length is for the highlighted stretch. The map can’t confirm a trail is official or open, so follow the signs. <a href={AREA.rules} target="_blank" rel="noreferrer">Harms Woods page</a></p>
+      {onWalk && <button type="button" className="btn main" onClick={onWalk}>Walk it in manual mode</button>}
       <div className="pair">
         <button type="button" className="btn" onClick={onList}>All trails</button>
         <button type="button" className="btn light" onClick={onClose}>Done</button>
@@ -118,6 +121,9 @@ export default function TrailApp() {
   const [trails, setTrails] = useState(null);
   const [trailsFailed, setTrailsFailed] = useState(false);
   const [picked, setPicked] = useState(null);
+  const [world, setWorld] = useState(null);
+  const [manual, setManual] = useState(false);
+  const [wantsTrailView, setWantsTrailView] = useState(true);
   const pick = useRef(null);
   const ends = useRef(EMPTY);
   const navigating = screen === 'nav';
@@ -125,8 +131,9 @@ export default function TrailApp() {
   const loadTrails = useCallback(async () => {
     setTrailsFailed(false);
     try {
-      const list = await getTrails();
+      const { stretches: list, world: ground } = await getTrails();
       setTrails(list);
+      setWorld(ground);
       ends.current = allEnds(list);
       map.current?.getSource('ends')?.setData(ends.current);
       return list;
@@ -157,6 +164,7 @@ export default function TrailApp() {
     const startBright = store.get('bright') === '1';
     setBright(startBright);
     maplibregl.addProtocol('trail', mapProtocol);
+    loadTrails();
     let m;
     try {
       m = new maplibregl.Map({
@@ -206,7 +214,6 @@ export default function TrailApp() {
     you.innerHTML = '<svg viewBox="0 0 60 60" aria-hidden="true"><path class="you-arrow" d="M30 5L49 50L30 41L11 50Z"/><circle class="you-dot" cx="30" cy="30" r="12"/></svg>';
     marker.current = new maplibregl.Marker({ element: you, rotationAlignment: 'map', pitchAlignment: 'map' });
     showArea(false);
-    loadTrails();
 
     savedOn().then(setSaved).catch(() => {});
     const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
@@ -224,16 +231,18 @@ export default function TrailApp() {
   useEffect(() => {
     if (!navigating) return undefined;
     let watch;
-    if ('geolocation' in navigator) {
+    if (manual) setProblem(null);
+    else if ('geolocation' in navigator) {
       watch = navigator.geolocation.watchPosition(({ coords, timestamp }) => {
         const next = { at: [coords.longitude, coords.latitude], accuracy: coords.accuracy, time: timestamp };
         live.current.pos = next;
+        if (coords.heading != null && !Number.isNaN(coords.heading) && coords.speed > 0.5) live.current.course = coords.heading;
         setFix(next);
         setProblem(null);
       }, (e) => setProblem(e.code), { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
     } else setProblem(2);
 
-    const stopHeading = watchHeading(AREA.declination, (h) => {
+    const stopHeading = manual ? () => {} : watchHeading(AREA.declination, (h) => {
       const old = live.current.heading;
       live.current.heading = old == null ? h : norm(old + turn(old, h) * 0.25);
     });
@@ -247,6 +256,7 @@ export default function TrailApp() {
     document.addEventListener('visibilitychange', wake);
     const clock = setInterval(() => {
       setNow(Date.now());
+      if (manual && live.current.pos) setFix({ ...live.current.pos, time: Date.now() });
       setHeading(live.current.heading == null ? null : Math.round(live.current.heading) % 360);
     }, 200);
     return () => {
@@ -256,13 +266,18 @@ export default function TrailApp() {
       document.removeEventListener('visibilitychange', wake);
       lock?.release?.().catch(() => {});
     };
-  }, [navigating, round]);
+  }, [navigating, round, manual]);
+
+  const away = fix ? meters(fix.at, AREA.center) : 0;
+  const far = away > 2500;
+  const canTrailView = navigating && tools.map && tools.gps && !!fix && !far && !!world;
+  const inTrailView = canTrailView && wantsTrailView && sheet !== 'trail' && sheet !== 'list';
 
   // Draw the marker and move the map with the walker.
   useEffect(() => {
     if (!navigating) return undefined;
     const m = map.current;
-    if (!m) return undefined;
+    if (!m || inTrailView) return undefined;
     let shownFix = null;
     let last = '';
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -291,12 +306,37 @@ export default function TrailApp() {
     tick();
     const timer = setInterval(tick, 220);
     return () => clearInterval(timer);
-  }, [navigating, tools, following]);
+  }, [navigating, tools, following, inTrailView]);
 
+  const forget = () => { live.current.pos = null; live.current.heading = null; live.current.course = null; setFix(null); };
   const start = async () => {
     await askForCompass();
+    forget();
+    setManual(false);
+    map.current?.keyboard.enable();
+    loadTrails();
     setTools(ALL_ON);
     setFollowing(true);
+    setProblem(null);
+    setScreen('nav');
+    choose(null);
+  };
+  // Manual mode puts a pretend walker on a trail, so the app can be tried anywhere.
+  const startManual = async (chosen) => {
+    const list = await loadTrails();
+    if (!list?.length) { setSheet('list'); return; }
+    const longest = [...list].sort((a, b) => b.length - a.length);
+    const trail = chosen || longest.find((t) => t.name) || longest[0];
+    const [a] = trail.pts, b = trail.pts.find((p) => Math.hypot(p[0] - a[0], p[1] - a[1]) > 6) || trail.pts[1];
+    forget();
+    live.current.pos = { at: toLngLat(a), accuracy: 1, time: Date.now() };
+    live.current.heading = norm((Math.atan2(b[0] - a[0], a[1] - b[1]) * 180) / Math.PI);
+    setFix(live.current.pos);
+    map.current?.keyboard.disable();
+    setManual(true);
+    setTools(ALL_ON);
+    setFollowing(true);
+    setWantsTrailView(true);
     setProblem(null);
     setScreen('nav');
     choose(null);
@@ -304,9 +344,9 @@ export default function TrailApp() {
   const end = () => {
     setScreen('home');
     choose(null);
-    setFix(null);
-    live.current.pos = null;
-    live.current.heading = null;
+    forget();
+    setManual(false);
+    map.current?.keyboard.enable();
     marker.current?.remove();
     map.current?.getSource('you')?.setData(EMPTY);
     showArea();
@@ -360,10 +400,8 @@ export default function TrailApp() {
 
   const age = fix ? Math.max(0, now - fix.time) : 0;
   const stale = age > 20000;
-  const away = fix ? meters(fix.at, AREA.center) : 0;
-  const far = away > 2500;
   const trailSheet = sheet === 'trail' && picked
-    ? <TrailCard trail={picked} from={navigating && tools.gps && fix && !far ? metersTo(picked, fix.at) : null} onList={() => { choose(null); setSheet('list'); }} onClose={() => choose(null)} />
+    ? <TrailCard trail={picked} from={navigating && tools.gps && fix && !far ? metersTo(picked, fix.at) : null} onWalk={!navigating || manual ? () => startManual(picked) : null} onList={() => { choose(null); setSheet('list'); }} onClose={() => { choose(null); setFollowing(true); }} />
     : sheet === 'list' ? <TrailList trails={trails} failed={trailsFailed} onPick={pickFromList} onRetry={loadTrails} onClose={() => setSheet(null)} /> : null;
   const facing = heading == null ? null : `${heading}° ${wind(heading)}`;
   let top, detail;
@@ -372,12 +410,12 @@ export default function TrailApp() {
   else if (!fix) [top, detail] = ['Finding you', problem ? LOCATION_HELP[problem] : 'This can take a moment. Open sky helps.'];
   else {
     top = tools.compass && facing ? `Facing ${facing}` : 'You’re on the map';
-    detail = stale ? `Last position was ${Math.round(age / 1000)} seconds ago` : `GPS is good to about ${distanceText(fix.accuracy)}`;
+    detail = manual ? 'Manual mode. This isn’t your real position.' : stale ? `Last position was ${Math.round(age / 1000)} seconds ago` : `GPS is good to about ${distanceText(fix.accuracy)}`;
   }
 
   return (
     <main className="app">
-      <div ref={box} className="map" style={{ visibility: navigating && !tools.map ? 'hidden' : 'visible' }} role="region" aria-label={`Map of ${AREA.name}`} />
+      <div ref={box} className="map" style={{ visibility: navigating && (!tools.map || inTrailView) ? 'hidden' : 'visible' }} role="region" aria-label={`Map of ${AREA.name}`} />
 
       {!navigating && (
         <>
@@ -394,6 +432,7 @@ export default function TrailApp() {
             <p className="note">Tap a trail for details. Some paths here may not be official, so stay on the marked ones.</p>
             {installTip && <p className="note"><b>First:</b> tap Share, then Add to Home Screen. Open it from there, then save the area.</p>}
             <button type="button" className="btn main" onClick={start}>Start</button>
+            <button type="button" className="btn" onClick={() => startManual()}>Manual mode: try it without GPS</button>
             <div className="pair">
               <button type="button" className="btn" onClick={() => { setSheet('list'); if (!trails) loadTrails(); }}>All trails</button>
               <button type="button" className="btn" onClick={save} disabled={saving != null}>
@@ -410,6 +449,8 @@ export default function TrailApp() {
 
       {navigating && (
         <>
+          {inTrailView && <TrailView live={live} world={world} manual={manual} bright={bright} />}
+          {manual && world && <ManualPad live={live} world={world} active={!sheet} />}
           <div className="banner" role="status">
             <strong>{top}</strong>
             <span>{detail}</span>
@@ -424,8 +465,9 @@ export default function TrailApp() {
 
           {!sheet && (
             <div className="chips">
+              {canTrailView && <button type="button" className="chip" onClick={() => { setWantsTrailView(!wantsTrailView); setFollowing(true); }}>{inTrailView ? 'Flat map' : 'Trail view'}</button>}
               {tools.map && far && tools.gps && <button type="button" className="chip" onClick={() => { setFollowing(false); showArea(); }}>{distanceText(away)} from {AREA.name}</button>}
-              {tools.map && tools.gps && fix && !following && <button type="button" className="chip go" onClick={() => setFollowing(true)}>Back to me</button>}
+              {tools.map && tools.gps && fix && !following && !inTrailView && <button type="button" className="chip go" onClick={() => setFollowing(true)}>Back to me</button>}
             </div>
           )}
 
@@ -447,14 +489,14 @@ export default function TrailApp() {
             )}
             {sheet === 'lost' && (
               <>
-                <h2>{fix ? 'You are here' : 'Finding you'}</h2>
-                {fix
+                <h2>{manual ? 'This is manual mode' : fix ? 'You are here' : 'Finding you'}</h2>
+                {manual ? <><p>The marker is pretend, so it can’t tell anyone where you are. If you’re really lost, switch to your real position.</p><button type="button" className="btn main" onClick={start}>Use my real position</button></> : fix
                   ? <><p className="coords">{place}</p><p>{stale ? `From ${Math.round(age / 1000)} seconds ago, good` : 'Good'} to about {distanceText(fix.accuracy)}. Every tool is back on.</p></>
                   : <p>{LOCATION_HELP[problem] || 'Stand still somewhere open. Every tool is back on.'}</p>}
-                <p>In an emergency, call 911 and read out those two numbers.</p>
-                <div className="pair">
+                <p>{manual ? 'In an emergency, call 911.' : 'In an emergency, call 911 and read out those two numbers.'}</p>
+                <div className={manual ? 'solo' : 'pair'}>
                   <a className="btn" href="tel:911">Call 911</a>
-                  <button type="button" className="btn" onClick={share} disabled={!fix}>{copied ? 'Copied' : 'Share position'}</button>
+                  {!manual && <button type="button" className="btn" onClick={share} disabled={!fix}>{copied ? 'Copied' : 'Share position'}</button>}
                 </div>
               </>
             )}

@@ -79,8 +79,9 @@ Friends and I finish 3 challenges within 2 months, at least one without GPS.
 - Step 1 built: real Harms Woods map, live position, compass, tool switches, "I'm lost", bright screen and offline saving (December 27, 2026). Tested in a simulated walk, not yet on an iPhone.
 - Trail details added: tap a trail, or open the list, for its name, length, surface, direction and surroundings (December 27, 2026)
 - Circles mark where each trail stretch begins and ends, with matching green circles at both ends of the chosen one (December 27, 2026)
+- Trail view built from the real map, with approximate trees, plus a manual mode to try the app on any computer or phone without GPS (December 27, 2026)
 
-**Next:** Try step 1 on a real walk at Harms Woods and note how accurate the position is, above all at forks. Then build the trail view.
+**Next:** Try step 1 on a real walk at Harms Woods and note how accurate the position is, above all at forks. Try the trail view in manual mode at home first. Then add checkpoints and clues.
 
 ## Decisions
 - December 26, 2026: Web app on iPhone, to avoid the app store

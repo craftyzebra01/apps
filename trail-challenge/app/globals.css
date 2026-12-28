@@ -46,6 +46,8 @@ button, a { font: inherit; color: inherit; -webkit-tap-highlight-color: transpar
 .key span { display: flex; align-items: center; gap: 8px; }
 .key i { width: 26px; height: 0; border-top: 5px solid; border-radius: 3px; }
 .k-paved { color: var(--paved); } .k-water { color: var(--river); }
+.key .k-end { width: 13px; height: 13px; border: 2px solid #0E1513; border-radius: 50%; background: #FFFFFF; box-shadow: 0 0 0 1px var(--edge); }
+.key { flex-wrap: wrap; row-gap: 4px; }
 .key .k-dirt { color: var(--dirt); border-top-style: dashed; border-radius: 0; }
 
 .btn { display: grid; place-items: center; min-height: 50px; padding: 8px 14px; border-radius: 12px; border: 1.5px solid var(--edge); background: var(--panel); color: var(--ink); font-size: 18px; font-weight: 600; text-decoration: none; cursor: pointer; }

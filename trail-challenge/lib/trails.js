@@ -130,8 +130,25 @@ export function buildStretches(input) {
     const a = grow(pts, p.ends[0], kind);
     const length = pts.reduce((sum, q, k) => sum + (k ? gap(q, pts[k - 1]) : 0), 0);
     const { name, surface, subclass, bicycle, horse, foot } = p;
-    return [{ pts, length, name, surface, subclass, bicycle, horse, foot, deadEnds: [a, b].filter((n) => nodes[n].pieces.length === 1).length, loop: a === b }];
+    return [{ pts, length, name, surface, subclass, bicycle, horse, foot, stops: [b, a].map((n) => nodes[n].pieces.length === 1), goesOn: [false, false], loop: a === b }];
   });
+}
+
+/** The same stretch, walked the other way. */
+export function flipped(t) {
+  return { ...t, pts: [...t.pts].reverse(), stops: [...t.stops].reverse(), goesOn: [...t.goesOn].reverse() };
+}
+
+/** One circle for each place where stretches begin or end. Tiny connectors are left out. */
+export function endPoints(stretches, shortest = 30) {
+  const out = [];
+  for (const t of stretches) {
+    if (t.length < shortest) continue;
+    [t.pts[0], t.pts[t.pts.length - 1]].forEach((p, i) => {
+      if (!t.goesOn[i] && !out.some((q) => gap(p, q) < 8)) out.push(p);
+    });
+  }
+  return out;
 }
 
 /** Evenly spaced points along a line. */
@@ -173,7 +190,8 @@ export function describe(t) {
   const surface = clash ? 'Unclear' : t.surface === 'paved' ? 'Paved' : t.surface === 'unpaved' ? 'Unpaved' : paved ? 'Probably paved' : 'Probably dirt';
   const first = t.pts[0], last = t.pts[t.pts.length - 1], straight = gap(first, last);
   const w = wind((Math.atan2(last[0] - first[0], first[1] - last[1]) * 180) / Math.PI);
-  const ends = t.loop ? 'It’s a loop' : ['Meets other paths at both ends', 'One end stops on this map', 'Both ends stop on this map'][t.deadEnds];
+  const stops = t.stops.filter((stop, i) => stop && !t.goesOn[i]).length;
+  const ends = t.loop ? 'It’s a loop' : t.goesOn.some(Boolean) ? 'Goes on past this area' : ['Meets other paths at both ends', 'One end stops on this map', 'Both ends stop on this map'][stops];
   const about = [];
   if (t.wooded >= 0.7) about.push('Mostly in the woods.');
   else if (t.wooded >= 0.25) about.push('Partly in the woods.');
@@ -190,7 +208,7 @@ export function describe(t) {
     title: t.name || (paved ? 'Paved path' : 'Dirt path'),
     named: !!t.name,
     surface,
-    direction: t.loop || straight < 20 ? 'Curves around' : `${LONG[w][0].toUpperCase()}${LONG[w].slice(1)} to ${OPPOSITE[w]}`,
+    direction: t.loop || straight < 20 ? 'Curves around' : `${OPPOSITE[w][0].toUpperCase()}${OPPOSITE[w].slice(1)} to ${LONG[w]}`,
     ends,
     about: about.join(' '),
     minutes: Math.max(1, Math.round(t.length / 80)),

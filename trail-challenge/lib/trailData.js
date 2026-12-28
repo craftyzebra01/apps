@@ -3,7 +3,7 @@ import Pbf from 'pbf';
 import { AREA } from './area';
 import { tilesFor } from './geo';
 import { mapData } from './tiles';
-import { buildStretches, inside, nearestOn, samples } from './trails';
+import { buildStretches, endPoints, flipped, inside, nearestOn, samples } from './trails';
 
 const Z = 14;
 const SIZE = 4096;
@@ -19,6 +19,11 @@ export function toLngLat([x, y]) {
   const v = (y / METERS + OY) / WORLD;
   return [((x / METERS + OX * SIZE) / WORLD) * 360 - 180, (Math.atan(Math.sinh(Math.PI * (1 - 2 * v))) * 180) / Math.PI];
 }
+
+const toTile = (lngLat) => {
+  const [x, y] = toMeters(lngLat);
+  return [Math.floor(x / METERS / SIZE + OX), Math.floor((y / METERS + OY) / SIZE)];
+};
 
 /** Map tiles overlap a little, so trim each line to its own tile. */
 function trim(line) {
@@ -84,7 +89,17 @@ async function load() {
     const [top] = [...scores].sort((a, b) => b[1] - a[1]);
     if (top && top[1] > probe.length / 2) l.name = top[0];
   });
+  // Paths we left out still tell us where a trail carries on past the area.
+  const keep = new Set(local);
+  const outside = paths.filter((l) => !keep.has(l));
+  const [w2, s2, e2, n2] = AREA.save;
+  const box = [toTile([w2, n2]), toTile([e2, s2])];
+  const atEdge = (p) => {
+    const x = p[0] / METERS / SIZE + OX, y = (p[1] / METERS + OY) / SIZE, near = 3 / METERS / SIZE;
+    return x < box[0][0] + near || x > box[1][0] + 1 - near || y < box[0][1] + near || y > box[1][1] + 1 - near;
+  };
   return buildStretches(local).map((t, id) => {
+    const goesOn = [t.pts[0], t.pts[t.pts.length - 1]].map((p, i) => t.stops[i] && (atEdge(p) || outside.some((l) => nearestOn(l.pts, p) < 3)));
     const probe = samples(t.pts, 15);
     const away = probe.map((p) => Math.min(Infinity, ...rivers.map((r) => nearestOn(r, p))));
     const wet = rivers.some((r) => t.pts.some((p, i) => i && r.some((q, j) => {
@@ -98,7 +113,7 @@ async function load() {
       return woods.some((g) => g.tile[0] === tile[0] && g.tile[1] === tile[1] && inside(p, g.rings));
     });
     return {
-      ...t, id, crosses: wet, toRiver: Math.min(...away),
+      ...t, goesOn, id, crosses: wet, toRiver: Math.min(...away),
       beside: away.filter((d) => d < 60).length / probe.length,
       wooded: inWoods.length / probe.length,
       line: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: t.pts.map(toLngLat) } },
@@ -122,4 +137,28 @@ export function trailNear(list, lngLat, reach) {
   }
   return best;
 }
+const point = (p, properties = {}) => ({ type: 'Feature', properties, geometry: { type: 'Point', coordinates: toLngLat(p) } });
+
+/** Small circles for every start and end on the map. */
+export const allEnds = (list) => ({ type: 'FeatureCollection', features: endPoints(list).map((p) => point(p)) });
+
+/** The labelled circles for the chosen stretch. */
+export function pickedEnds(t) {
+  const first = t.pts[0], last = t.pts[t.pts.length - 1];
+  const features = t.loop
+    ? [point(first, { kind: 'start', label: 'Start and end' })]
+    : [
+      point(last, t.goesOn[1] ? { kind: 'more', label: 'Goes on' } : { kind: 'end', label: 'End' }),
+      point(first, t.goesOn[0] ? { kind: 'more', label: 'Goes on' } : { kind: 'start', label: 'Start' }),
+    ];
+  return { type: 'FeatureCollection', features };
+}
+
+/** Puts the start at whichever end is closer to the walker. */
+export function startNear(t, lngLat) {
+  if (t.loop) return t;
+  const p = toMeters(lngLat), away = (q) => Math.hypot(q[0] - p[0], q[1] - p[1]);
+  return away(t.pts[t.pts.length - 1]) < away(t.pts[0]) ? flipped(t) : t;
+}
+
 export const metersTo = (trail, lngLat) => nearestOn(trail.pts, toMeters(lngLat));

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Body log</title>
+<meta name="claude:search" content="A phone-sized body metrics tracker. Enter weight and total calories for a day, add waist, arm and leg measurements when wanted, edit every day in one table, set a target for each number plus a weekly calorie target, and see a trend line for each. Dark design with coral accents. Also: weight log, measurement tracker, calorie diary.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Body log">
+<meta name="theme-color" content="#141110"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{color-scheme:dark;--bg:#141110;--ink:#f7efec;--mute:#b5a39d;--line:#372c29;--field:#ff7d66;--soft:#231c1a;--act:#ff917c}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{color-scheme:dark;margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+button,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:12px;background:var(--soft);padding:0 16px;font-weight:600;cursor:pointer}
+:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+.in{max-width:640px;margin:auto;padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px))}
+h2{font-size:22px;line-height:1.2;margin:0 0 12px}p{margin:0 0 12px}.m{color:var(--mute);font-size:15px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{padding-top:env(safe-area-inset-top,0px)}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;padding-block:10px}
+nav{background:var(--soft);border-radius:14px;padding:4px!important;margin-top:10px}nav button{padding:0;font-size:16px;background:none;color:var(--mute)}nav [aria-selected=true]{background:#43332e;color:var(--ink)}
+#day{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;padding-top:6px}
+#day button{background:none;font-size:28px;padding:0}#day button:disabled{opacity:.35}
+#dl{position:relative;font-size:19px;font-weight:600;min-height:44px;display:grid;place-items:center}
+#dl input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+#dl:focus-within{outline:3px solid var(--act);border-radius:12px}
+</style>
+<header><div class="in"><nav role="tablist">
+<button role="tab" id="t-log">Log</button><button role="tab" id="t-table">Table</button><button role="tab" id="t-trends">Trends</button><button role="tab" id="t-targets">Targets</button></nav></div>
+<div id="hero"><div class="in"><div id="day"><button id="prev" aria-label="Day before">‹</button><div id="dl"><span id="dtxt"></span><input type="date" id="date" aria-label="Choose a day"></div><button id="next" aria-label="Day after">›</button></div></div></div></header>
+<style>
+#demo{background:var(--soft)}#demo .in{display:flex;gap:12px;align-items:center;justify-content:space-between;padding-block:8px;font-size:15px}
+main{padding-block:22px calc(96px + env(safe-area-inset-bottom,0px))}
+.row{display:grid;grid-template-columns:1fr 150px;align-items:center;gap:12px;padding-block:8px;border-bottom:1px solid var(--line);font-weight:600}
+.row small{display:block;font-weight:400;color:var(--mute);font-size:14px}
+.row input{height:52px;border:1px solid var(--line);border-radius:12px;background:var(--soft);text-align:right;font-size:24px;font-weight:600;padding:0 14px;width:100%}
+input::placeholder{color:var(--mute);opacity:.6}
+.bad{outline:3px solid #e8a100!important}
+summary{min-height:52px;display:flex;align-items:center;justify-content:space-between;font-weight:600;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}summary::after{content:"+";font-size:26px;color:var(--act)}[open]>summary::after{content:"−"}
+#week{padding-block:12px;border-bottom:1px solid var(--line);font-size:15px}#week div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px}#week>i{display:block;height:8px;border-radius:4px;background:var(--line);margin-top:8px;overflow:hidden}#week i i{display:block;height:100%;background:var(--act)}
+#save{width:100%;height:56px;margin-top:18px;background:var(--field);color:#240d08;font-size:19px}
+</style>
+<div id="demo" hidden><div class="in"><span>Made-up numbers. Changes here aren't kept.</span><button id="undemo">Back to mine</button></div></div>
+<main class="in">
+<section id="log"><form id="form" novalidate>
+<div class="row"><label for="f-weight">Weight<small id="h-weight">Pounds</small></label><input id="f-weight" data-k="weight" inputmode="decimal" autocomplete="off"></div>
+<div class="row"><label for="f-cal">Calories<small id="h-cal">Total for the day</small></label><input id="f-cal" data-k="cal" inputmode="numeric" autocomplete="off"></div>
+<div id="week" hidden><div><span></span><b></b></div><i><i></i></i></div>
+<details id="meas"><summary>Measurements</summary>
+<div class="row"><label for="f-waist">Waist<small id="h-waist">Inches</small></label><input id="f-waist" data-k="waist" inputmode="decimal" autocomplete="off"></div>
+<div class="row"><label for="f-arms">Arms<small id="h-arms">Inches</small></label><input id="f-arms" data-k="arms" inputmode="decimal" autocomplete="off"></div>
+<div class="row"><label for="f-legs">Legs<small id="h-legs">Inches</small></label><input id="f-legs" data-k="legs" inputmode="decimal" autocomplete="off"></div>
+<p class="m" style="margin-top:12px">Faint numbers are your last entry. Measure the same spot each time so the trend means something.</p></details>
+<button id="save">Save</button></form></section>
+<style>
+#tb{width:100%;border-collapse:collapse;table-layout:fixed}
+#tb th{font-size:14px;font-weight:600;color:var(--mute);text-align:right;padding:0 5px 8px 0;vertical-align:bottom}#tb th small{display:block;font-weight:400;font-size:13px}
+#tb th:first-child,#tb tbody th{text-align:left}#tb tbody th{color:var(--ink);font-size:14px;line-height:1.15;padding:0;vertical-align:middle}#tb tbody th small{color:var(--mute)}
+#tb col:first-child{width:17%}#tb td{padding:0;border-top:1px solid var(--line)}#tb tbody th{border-top:1px solid var(--line)}
+#tb input{width:100%;height:46px;border:0;background:none;text-align:right;font-size:16px;padding:0 5px 0 0;border-radius:6px}
+#tb input:focus{background:var(--soft);outline:2px solid var(--act)}
+#tb .wk th{border-top:2px solid var(--mute);background:var(--soft);padding:8px 6px;font-weight:600}#tb .wk+tr>*{border-top:0}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-block:14px}
+textarea{width:100%;height:120px;border:1px solid var(--line);border-radius:12px;background:var(--soft);padding:10px;font-size:16px}
+</style>
+<section id="table" hidden><p class="m">Tap any number to change it. Clear it to delete it.</p>
+<table id="tb"><colgroup><col><col><col><col><col><col></colgroup><thead><tr><th scope="col">Day</th><th scope="col">Weight<small>lb</small></th><th scope="col">Cals<small>total</small></th><th scope="col">Waist<small>in</small></th><th scope="col">Arms<small>in</small></th><th scope="col">Legs<small>in</small></th></tr></thead><tbody></tbody></table>
+<div class="acts"><button id="more">Show earlier days</button><button id="sample">See it with sample numbers</button></div>
+<h2 style="margin-top:32px">Backup</h2><p class="m">Your numbers live only in this browser. Copy a backup into Notes now and then. It also pastes into a spreadsheet.</p><p class="m" id="last"></p>
+<div class="acts"><button id="copy">Copy backup</button><button id="file" hidden>Save as file</button></div>
+<details><summary>Restore a backup</summary><p class="m">Paste a backup here. It replaces the days and targets it contains and leaves the rest alone.</p><textarea id="paste" aria-label="Backup text"></textarea><div class="acts"><button id="restore">Restore</button></div></details></section>
+<style>
+.ch{border-bottom:1px solid var(--line);padding-block:16px}.ch div{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.ch b{font-size:30px;line-height:1.1}.ch svg{display:block;width:100%;height:110px;margin-top:8px}
+#rng button[aria-pressed=true]{background:var(--field);color:#240d08}
+#toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);background:#43332e;color:var(--ink);border-radius:14px;padding:4px 8px 4px 18px;display:flex;align-items:center;gap:8px;min-height:52px}
+#toast button{background:none;color:inherit;text-decoration:underline}
+</style>
+<section id="trends" hidden><div class="acts" id="rng" style="margin-top:0"><button data-n="30">30 days</button><button data-n="90">90 days</button><button data-n="0">All</button></div><div id="charts"></div></section>
+<section id="targets" hidden><p class="m">Set only the ones you want. They save as you go. Clear a box to remove that target.</p>
+<div class="row"><label for="g-weight">Weight<small>Pounds</small></label><input id="g-weight" data-k="weight" inputmode="decimal" autocomplete="off" placeholder="None"></div>
+<div class="row"><label for="g-cal">Calories a day<small>Daily total</small></label><input id="g-cal" data-k="cal" inputmode="numeric" autocomplete="off" placeholder="None"></div>
+<div class="row"><label for="g-week">Calories a week<small id="wh">Monday to Sunday</small></label><input id="g-week" data-k="week" inputmode="numeric" autocomplete="off" placeholder="None"></div>
+<div class="row"><label for="g-waist">Waist<small>Inches</small></label><input id="g-waist" data-k="waist" inputmode="decimal" autocomplete="off" placeholder="None"></div>
+<div class="row"><label for="g-arms">Arms<small>Inches</small></label><input id="g-arms" data-k="arms" inputmode="decimal" autocomplete="off" placeholder="None"></div>
+<div class="row"><label for="g-legs">Legs<small>Inches</small></label><input id="g-legs" data-k="legs" inputmode="decimal" autocomplete="off" placeholder="None"></div>
+</section>
+</main><div id="toast" role="status" hidden><span></span><button id="undo">Undo</button></div>
+<script>{
+const $=i=>document.getElementById(i),KEY='body-log-v1',BK='body-log-backup';
+const M={weight:['Weight','lb',50,900,1],cal:['Calories','',0,20000,0],waist:['Waist','in',5,120,2],arms:['Arms','in',3,60,2],legs:['Legs','in',5,80,2],week:['Weekly calories','',1,140000,0]},K=['weight','cal','waist','arms','legs'],G=[...K,'week'],TK='body-log-targets-v1',whole=k=>k==='cal'||k==='week';
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const D=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d,12)},add=(s,n)=>{const d=D(s);d.setDate(d.getDate()+n);return iso(d)};
+const today=()=>iso(new Date()),fmt=(s,o)=>D(s).toLocaleDateString('en-US',o);
+const okDay=s=>/^\d{4}-\d\d-\d\d$/.test(s)&&iso(D(s))===s&&s>='2000-01-01'&&s<=today();
+// '' = cleared, NaN = not acceptable
+const parse=(k,t)=>{t=String(t).trim().replace(/\s/g,'');if(!t)return'';t=whole(k)?t.replace(/,/g,''):t.replace(',','.');if(!/^\d*\.?\d+$|^\d+\.$/.test(t))return NaN;const[,,lo,hi,dp]=M[k],n=+(+t).toFixed(dp);return n>=lo&&n<=hi?n:NaN};
+const show=(k,v)=>v==null?'':whole(k)?v.toLocaleString('en-US'):String(v);
+let real={},S,demo=false,tab='log',day=today(),seen=today(),draft={},limit=30,range=90,undo=null,timer;
+try{real=JSON.parse(localStorage.getItem(KEY))||{}}catch{}
+S=real;let realT={},T;try{realT=JSON.parse(localStorage.getItem(TK))||{}}catch{}T=realT;
+function persist(){if(demo)return true;try{localStorage.setItem(KEY,JSON.stringify(S));localStorage.setItem(TK,JSON.stringify(T));return true}catch{toast("Couldn't save. This browser is blocking storage.");return false}}
+function toast(t,u){clearTimeout(timer);undo=u||null;$('toast').firstElementChild.textContent=t;$('undo').hidden=!u;$('toast').hidden=false;timer=setTimeout(()=>$('toast').hidden=true,u?6000:4000)}
+const use=(a,b)=>{S=a;T=b;if(!demo){real=a;realT=b}};
+function commit(next,msg,nt=T){const a=S,b=T;use(next,nt);if(!persist()){use(a,b);return false}toast(msg,()=>{use(a,b);if(persist())toast('Undone');draft={};draw()});return true}
+const monday=d=>add(d,-((D(d).getDay()+6)%7));
+const weekSum=(m,live)=>{let n=0,c=0;for(let i=0;i<7;i++){const d=add(m,i),v=d===day&&live!==undefined?live:S[d]?.cal;if(v>=0&&v!==''&&v!=null){n+=v;c++}}return[n,c]};
+const gap=(k,v)=>{const g=T[k];if(g==null)return'';const d=+(v-g).toFixed(2),u=M[k][1]?' '+M[k][1]:'';return whole(k)?(d>0?show(k,d)+' over':d<0?show(k,-d)+' left':'Right on target'):d?show(k,Math.abs(d))+u+(d>0?' above target':' below target'):'At target'};
+function hints(){for(const k of K){const v=parse(k,val(k)),g=T[k];$('h-'+k).textContent=g==null?(k==='weight'?'Pounds':k==='cal'?'Total for the day':'Inches'):v!==''&&!Number.isNaN(v)?gap(k,v):'Target '+show(k,g)+(M[k][1]?' '+M[k][1]:'')}
+const w=T.week,x=parse('cal',val('cal'));$('week').hidden=w==null;if(w!=null){const[n]=weekSum(monday(day),Number.isNaN(x)?undefined:x),q=$('week');q.querySelector('span').textContent=(monday(day)===monday(today())?'This week':'Week of '+fmt(monday(day),{month:'short',day:'numeric'}))+': '+show('week',n)+' of '+show('week',w);q.querySelector('b').textContent=gap('week',n);q.querySelector('i i').style.width=Math.min(100,n/w*100)+'%'}}
+function drawTargets(){for(const k of G){$('g-'+k).value=show(k,T[k]);$('g-'+k).classList.remove('bad')}$('wh').textContent=T.cal?'Monday to Sunday. Daily × 7 is '+show('week',T.cal*7):'Monday to Sunday'}
+function put(d,ch){const n={...S},r={...n[d]};for(const k in ch)ch[k]===''?delete r[k]:r[k]=ch[k];Object.keys(r).length?n[d]=r:delete n[d];return n}
+const lastBefore=(k,d)=>{const x=Object.keys(S).filter(s=>s<d&&S[s][k]!=null).sort().pop();return x&&S[x][k]};
+const nice=d=>d===today()?'Today':d===add(today(),-1)?'Yesterday':fmt(d,{weekday:'short',month:'short',day:'numeric'});
+const val=k=>draft[k]??show(k,S[day]?.[k]);
+function drawLog(){$('dtxt').textContent=nice(day)+' ▾';$('date').value=day;$('date').max=today();$('next').disabled=day>=today();for(const k of K){const e=$('f-'+k);e.value=val(k);e.classList.remove('bad');e.placeholder=show(k,lastBefore(k,day))}if(['waist','arms','legs'].some(k=>val(k)))$('meas').open=true;hints()}
+function drawTable(){const ds=Object.keys(S).sort(),t=today(),first=ds[0]&&ds[0]<add(t,-6)?ds[0]:add(t,-6);let h='',d=t,i=0;for(;d>=first&&i<limit;i++,d=add(d,-1)){if(!i||D(d).getDay()===0){const m=monday(d),[n,c]=weekSum(m);if(c||T.week!=null&&!i)h+=`<tr class="wk"><th colspan="6" scope="rowgroup">Week of ${fmt(m,{month:'short',day:'numeric'})}: ${show('week',n)}${T.week!=null?' of '+show('week',T.week)+` <span style="float:right">${gap('week',n)}</span>`:' cal'}</th></tr>`}h+=`<tr><th scope="row">${fmt(d,{month:'short',day:'numeric'})}<small>${d===t?'Today':fmt(d,{weekday:'short'})}</small></th>${K.map(k=>`<td><input data-d="${d}" data-k="${k}" aria-label="${M[k][0]}, ${fmt(d,{month:'long',day:'numeric'})}" inputmode="${k==='cal'?'numeric':'decimal'}" autocomplete="off" value="${show(k,S[d]?.[k])}"></td>`).join('')}</tr>`}$('tb').tBodies[0].innerHTML=h;$('more').hidden=d<first;$('sample').hidden=demo||ds.length>6;let b;try{b=localStorage.getItem(BK)}catch{}$('last').textContent=b?'Last backup: '+fmt(b,{month:'long',day:'numeric',year:'numeric'}):'No backup yet.'}
+function drawTrends(){document.querySelectorAll('#rng button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.n===range));const from=range?add(today(),1-range):'';$('charts').innerHTML=K.map(k=>{const p=Object.keys(S).filter(d=>d>=from&&S[d][k]!=null).sort().map(d=>[d,S[d][k]]);const u=M[k][1]?' '+M[k][1]:'';if(!p.length)return`<div class="ch"><h2 style="margin:0">${M[k][0]}</h2><p class="m" style="margin:4px 0 0">Nothing logged in this range yet.</p></div>`;const a=p[0],z=p[p.length-1],diff=+(z[1]-a[1]).toFixed(2);const note=k==='cal'?'Average '+show(k,Math.round(p.reduce((s,x)=>s+x[1],0)/p.length))+' a day':p.length<2?'One entry so far':(diff?(diff>0?'Up ':'Down ')+show(k,Math.abs(diff))+u:'No change')+' since '+fmt(a[0],{month:'short',day:'numeric'});const tg=T[k]==null?'':`<p class="m" style="margin:0">Target ${show(k,T[k])}${u}${k==='cal'?' a day':', now '+gap(k,z[1]).replace('At target','there')}</p>`;return`<div class="ch"><div><h2 style="margin:0">${M[k][0]}</h2><b>${show(k,z[1])}${u}</b></div><p class="m" style="margin:0">${note}</p>${tg}${p.length>1?`<svg data-k="${k}" role="img" aria-label="${M[k][0]} trend. ${note}"></svg>`:''}</div>`}).join('');
+document.querySelectorAll('#charts svg').forEach(s=>{const k=s.dataset.k,w=s.clientWidth,p=Object.keys(S).filter(d=>d>=from&&S[d][k]!=null).sort().map(d=>[+D(d),S[d][k],d]),v=p.map(x=>x[1]),g=T[k],vg=g==null?v:[...v,g],lo=Math.min(...vg),hi=Math.max(...vg),x0=p[0][0],x1=p[p.length-1][0],X=t=>46+(t-x0)/(x1-x0)*(w-54),Y=n=>hi===lo?44:10+(hi-n)/(hi-lo)*68;const tx=(x,y,t,a)=>`<text x="${x}" y="${y}" font-size="13" fill="var(--mute)" text-anchor="${a}">${t}</text>`,z=p[p.length-1],f=d=>fmt(d,{month:'short',day:'numeric'});s.innerHTML=[...new Set([hi,lo])].map(n=>`<path d="M46 ${Y(n)}H${w}" stroke="var(--line)"/>`+tx(38,Y(n)+4,show(k,n),'end')).join('')+(g==null?'':`<path d="M46 ${Y(g)}H${w}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="5 5"/><text x="50" y="${Y(g)<24?Y(g)+15:Y(g)-6}" font-size="13" fill="var(--ink)" stroke="var(--bg)" stroke-width="4" paint-order="stroke">Target</text>`)+`<polyline fill="none" stroke="var(--act)" stroke-width="2.5" stroke-linejoin="round" points="${p.map(q=>X(q[0]).toFixed(1)+','+Y(q[1]).toFixed(1)).join(' ')}"/><circle cx="${X(z[0])}" cy="${Y(z[1])}" r="5" fill="var(--act)"/>`+tx(46,106,f(p[0][2]),'start')+tx(w,106,f(z[2]),'end')})}
+function draw(){for(const t of['log','table','trends','targets']){$(t).hidden=t!==tab;$('t-'+t).setAttribute('aria-selected',t===tab)}$('hero').hidden=tab!=='log';$('demo').hidden=!demo;({log:drawLog,table:drawTable,trends:drawTrends,targets:drawTargets})[tab]()}
+function saveDraft(quiet){const ch={};let bad;for(const k in draft){const v=parse(k,draft[k]);if(Number.isNaN(v)){$('f-'+k).classList.add('bad');bad=bad||k}else if(v!==(S[day]?.[k]??''))ch[k]=v}if(bad){const[n,u,lo,hi]=M[bad];if(tab==='log')$('f-'+bad).focus();toast(`${n} should be between ${lo} and ${hi.toLocaleString('en-US')} ${u}`.trim());return false}
+if(Object.keys(ch).length){if(!commit(put(day,ch),'Saved for '+(nice(day)==='Today'?'today':nice(day))))return false}else if(!quiet)toast(S[day]?'Already saved':'Enter a number first');draft={};return true}
+const go=d=>{if(okDay(d)&&saveDraft(true)){day=d;$('meas').open=false;draw()}};
+for(const t of['log','table','trends','targets'])$('t-'+t).onclick=()=>{document.activeElement?.blur();if(tab==='log'&&!saveDraft(true))return;tab=t;draw();scrollTo(0,0)};
+$('prev').onclick=()=>go(add(day,-1));$('next').onclick=()=>go(add(day,1));$('date').onchange=e=>e.target.value?go(e.target.value):drawLog();$('date').onclick=e=>{try{e.target.showPicker()}catch{}};
+for(const k of K)$('f-'+k).oninput=e=>{draft[k]=e.target.value;e.target.classList.remove('bad');hints()};
+$('form').onsubmit=e=>{e.preventDefault();if(saveDraft()){document.activeElement?.blur();draw()}};
+$('tb').onchange=e=>{const i=e.target,{d,k}=i.dataset,v=parse(k,i.value);if(Number.isNaN(v)){const[n,,lo,hi]=M[k];i.classList.add('bad');toast(`${n} should be between ${lo} and ${hi.toLocaleString('en-US')}. Not saved.`);return}i.classList.remove('bad');if(v===(S[d]?.[k]??'')){i.value=show(k,S[d]?.[k]);return}const o=show(k,S[d]?.[k]);i.value=commit(put(d,{[k]:v}),`${M[k][0]} ${v===''?'cleared':'saved'} for ${fmt(d,{month:'short',day:'numeric'})}`)?show(k,S[d]?.[k]):o;if(k==='cal'){setTimeout(()=>{const f=document.activeElement?.dataset||{};drawTable();if(f.d)$('tb').querySelector(`[data-d="${f.d}"][data-k="${f.k}"]`)?.focus()})}};
+for(const k of G){const i=$('g-'+k);i.onkeydown=e=>{if(e.key==='Enter')i.blur()};i.onchange=()=>{const v=parse(k,i.value);if(Number.isNaN(v)||v===0){const[n,,lo,hi]=M[k];i.classList.add('bad');toast(`${n} target should be between ${lo||1} and ${hi.toLocaleString('en-US')}. Not saved.`);return}if(v!==(T[k]??'')){const n={...T};v===''?delete n[k]:n[k]=v;commit(S,v===''?'Target removed':'Target saved',n)}drawTargets()}}
+$('tb').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
+$('more').onclick=()=>{limit+=60;drawTable()};
+$('undo').onclick=()=>undo&&undo();
+document.querySelectorAll('#rng button').forEach(b=>b.onclick=()=>{range=+b.dataset.n;drawTrends()});
+$('sample').onclick=()=>{const o={};for(let i=0;i<45;i++){const d=add(today(),-i),r={weight:+(180+i*.1+Math.sin(i*2.1)*.7).toFixed(1),cal:2100+Math.round(Math.sin(i*1.7)*22)*10};if(i%9===4)delete r.cal;if(i%7===0)Object.assign(r,{waist:+(34+i*.03).toFixed(2),arms:+(14-i*.005).toFixed(2),legs:+(23+i*.01).toFixed(2)});o[d]=r}S=o;T={weight:175,cal:2100,week:14700,waist:33,arms:14.5};demo=true;draft={};$('toast').hidden=true;draw()};
+$('undemo').onclick=()=>{demo=false;S=real;T=realT;draft={};limit=30;$('toast').hidden=true;draw()};
+const csv=()=>['date,weight_lb,calories,waist_in,arms_in,legs_in',...(K.some(k=>T[k]!=null)?['target,'+K.map(k=>T[k]??'').join(',')]:[]),...(T.week!=null?['weekly_target,,'+T.week+',,,']:[]),...Object.keys(S).sort().map(d=>[d,...K.map(k=>S[d][k]??'')].join(','))].join('\n');
+const mark=()=>{if(!demo)try{localStorage.setItem(BK,today())}catch{}drawTable()};
+$('copy').onclick=async()=>{if(!Object.keys(S).length&&!Object.keys(T).length)return toast('Nothing to back up yet');try{await navigator.clipboard.writeText(csv());mark();toast('Backup copied. Paste it into Notes.')}catch{$('paste').closest('details').open=true;$('paste').value=csv();$('paste').select();toast('Copy the selected text by hand')}};
+$('file').onclick=async()=>{if(!Object.keys(S).length&&!Object.keys(T).length)return toast('Nothing to back up yet');const f=new File([csv()],`body-log-${today()}.csv`,{type:'text/csv'});try{if(navigator.canShare?.({files:[f]}))await navigator.share({files:[f]});else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click()}mark()}catch{}};
+$('restore').onclick=()=>{const n={...S},nt={...T};let c=0,skip=0,tc=0;for(const l of $('paste').value.trim().split(/\r?\n/)){if(!l.trim()||/^date/i.test(l))continue;const[d,...v]=l.split(/[,\t]/).map(x=>x.trim());if(/^(weekly_)?target$/.test(d)){(d==='target'?K:['','week']).forEach((k,i)=>{const x=k?parse(k,v[i]??''):'';if(x>0){nt[k]=x;tc++}});continue}const r={};let ok=okDay(d)&&v.length<=5;K.forEach((k,i)=>{const x=parse(k,v[i]??'');if(Number.isNaN(x))ok=false;else if(x!=='')r[k]=x});if(ok&&Object.keys(r).length){n[d]=r;c++}else skip++}if(!c&&!tc)return toast("That doesn't look like a Body log backup");if(commit(n,`Restored ${c} day${c>1?'s':''}`+(tc?' and your targets':'')+(skip?`, skipped ${skip} unreadable`:''),nt)){$('paste').value='';drawTable()}};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&today()!==seen){const was=seen;seen=today();if(day===was&&!Object.keys(draft).length)day=seen;if(!document.activeElement?.dataset?.k)draw()}});
+let W=innerWidth;addEventListener('resize',()=>{if(innerWidth!==W){W=innerWidth;if(tab==='trends')drawTrends()}});
+if(self===top){$('file').hidden=false;navigator.serviceWorker?.register('sw.js').catch(()=>{});navigator.storage?.persist?.().catch(()=>{})}
+const h=window.claude?.hot,start=s=>{if(s?.tab){tab=s.tab;day=okDay(s.day)?s.day:day;draft=s.draft||{}}draw()};
+h?.snapshot?.(()=>({tab,day,draft}));h?.ready?h.ready(start):start(h?.data);
+}</script></body></html>

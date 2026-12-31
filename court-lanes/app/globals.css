@@ -1,0 +1,57 @@
+:root {
+  color-scheme: light dark;
+  --page: #f3f4f1; --floor: #ffffff; --ink: #1b2124; --soft: #5a6468; --line: #a9b1b3;
+  --open: #35a56b; --cover: #2f6fde; --hit: #cf3f36; --ball: #f4c430; --button: #e4e7e3;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #14181a; --floor: #20272a; --ink: #eef1f0; --soft: #a3adb0; --line: #566064;
+    --open: #3fb87a; --cover: #6b9cf5; --hit: #ee6a60; --ball: #f4c430; --button: #2b3437;
+  }
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--page); color: var(--ink); }
+body { font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+main {
+  height: 100dvh; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 6px;
+  padding: calc(env(safe-area-inset-top) + 8px) 16px calc(env(safe-area-inset-bottom) + 8px);
+  user-select: none; -webkit-user-select: none;
+}
+header, .panel-top { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+.score strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--button); color: var(--ink); font: inherit; font-weight: 500; touch-action: manipulation; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--cover); outline-offset: 2px; }
+.key { display: flex; gap: 16px; padding: 0; list-style: none; font-size: 13px; color: var(--soft); }
+.key i { display: inline-block; width: 12px; height: 12px; margin-right: 6px; border-radius: 3px; vertical-align: -1px; }
+.k-open { background: var(--open); }
+.k-cover { background: color-mix(in srgb, var(--cover) 35%, var(--floor)); border: 1px solid var(--cover); }
+.k-shadow { background: color-mix(in srgb, var(--soft) 55%, var(--floor)); }
+
+.court { flex: 1; min-height: 0; width: 100%; touch-action: none; -webkit-tap-highlight-color: transparent; }
+.floor { fill: var(--floor); stroke: var(--line); stroke-width: 0.06; }
+.open { fill: var(--open); opacity: 0.75; }
+.shadow { fill: var(--soft); opacity: 0.45; }
+.oval { fill: var(--cover); fill-opacity: 0.2; stroke: var(--cover); stroke-width: 0.04; }
+.oval.on { stroke-width: 0.1; }
+.line { stroke: var(--line); stroke-width: 0.05; }
+.net { stroke: var(--ink); stroke-width: 0.1; }
+.swing { stroke: var(--ink); stroke-width: 0.06; stroke-dasharray: 0.18 0.14; }
+.piece { cursor: grab; outline: none; }
+.piece circle { stroke: var(--floor); stroke-width: 0.05; }
+.piece text { font-size: 0.48px; font-weight: 600; text-anchor: middle; fill: var(--floor); pointer-events: none; }
+.piece.on circle, .piece:focus-visible circle { stroke: var(--ink); stroke-width: 0.11; }
+.mate circle { fill: var(--floor); stroke: var(--soft); }
+.mate text { fill: var(--soft); }
+.def circle { fill: var(--cover); }
+.block circle { fill: var(--ink); }
+.block.on circle { stroke: var(--cover); }
+.hit circle { fill: var(--hit); }
+.ball circle { fill: var(--ball); stroke: #1b2124; }
+
+.panel { flex: none; height: 164px; }
+.panel h2 { font-size: 16px; font-weight: 600; }
+.slider { display: flex; align-items: center; gap: 12px; height: 38px; }
+.slider label { width: 68px; color: var(--soft); }
+.slider input { flex: 1; min-width: 0; height: 38px; margin: 0; accent-color: var(--cover); }
+.slider output { width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
+.hint { color: var(--soft); padding-top: 4px; }

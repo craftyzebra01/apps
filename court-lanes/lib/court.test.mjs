@@ -29,11 +29,35 @@ test("an oval reaches further forward than back, and turns", () => {
   assert.ok(!inReach(reach({ ...def, turn: 90 }), 4.5, 6.9));
 });
 
-test("removing a blocker or shrinking a reach never closes space", () => {
-  const base = analyse(START).uncovered;
+test("block, defenders and open add up to the whole hitting area", () => {
+  for (const shot of ["hard", "soft"]) {
+    const v = analyse(START, shot);
+    assert.equal(v.block + v.defenders, v.covered);
+    assert.equal(v.covered + v.open, 100);
+  }
+});
+
+test("removing a blocker or shrinking a reach never adds coverage", () => {
+  const base = analyse(START).covered;
   assert.ok(base > 0 && base < 100);
-  assert.ok(analyse(START.filter((p) => p.id !== "d3")).uncovered >= base);
-  assert.ok(analyse(START.map((p) => (p.id === "d6" ? { ...p, side: 0.5, forward: 0.5 } : p))).uncovered >= base);
+  assert.ok(analyse(START.filter((p) => p.id !== "d3")).covered <= base);
+  assert.ok(analyse(START.map((p) => (p.id === "d6" ? { ...p, side: 0.5, forward: 0.5 } : p))).covered <= base);
+});
+
+test("nobody defending means nothing is covered", () => {
+  const alone = START.filter((p) => p.kind === "hit" || p.kind === "ball");
+  assert.equal(analyse(alone).covered, 0);
+});
+
+test("soft shots ignore the block", () => {
+  const noDefenders = START.filter((p) => p.kind !== "def");
+  assert.equal(analyse(noDefenders, "soft").covered, 0);
+  assert.ok(analyse(noDefenders, "hard").covered > 0);
+});
+
+test("a hitter facing away from the net has no shot", () => {
+  const away = START.map((p) => (p.kind === "hit" ? { ...p, x: 4, y: 9.5 } : p.kind === "ball" ? { ...p, x: 4, y: 15 } : p));
+  assert.equal(analyse(away).hasShot, false);
 });
 
 test("pieces stay on their own side", () => {

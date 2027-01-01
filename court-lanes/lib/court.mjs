@@ -5,6 +5,10 @@ export const BACK_REACH = 0.8;
 // How far either side of the approach line a hitter can turn the shot. An estimate.
 export const SWING = (55 * Math.PI) / 180;
 
+// Tips and rolls go over the block, can be turned further, and land short. Estimates.
+export const SOFT_SWING = (80 * Math.PI) / 180;
+export const SOFT_RANGE = 5;
+
 const STEP = 0.25;
 
 export const START = [
@@ -44,9 +48,9 @@ function turnBetween(a, b) {
 }
 
 // The hitter swings along the line from their body through the ball.
-export function swing(hitter, ball) {
+export function swing(hitter, ball, shot = "hard") {
   const same = Math.hypot(ball.x - hitter.x, ball.y - hitter.y) < 0.05;
-  return { angle: same ? -Math.PI / 2 : angle(hitter, ball), half: SWING, distance: 0 };
+  return { angle: same ? -Math.PI / 2 : angle(hitter, ball), half: shot === "soft" ? SOFT_SWING : SWING, distance: 0 };
 }
 
 // The part of the court hidden behind one blocker, as seen from the ball.
@@ -96,23 +100,30 @@ export function inReach(oval, x, y) {
   return (u / oval.rx) ** 2 + (v / oval.ry) ** 2 <= 1;
 }
 
-export function analyse(pieces) {
+// Splits the area the hitter can reach into block, defenders and open, adding up to 100%.
+// Space behind the block that a defender also reaches counts as block.
+export function analyse(pieces, shot = "hard") {
   const ball = pieces.find((p) => p.kind === "ball");
   const hitter = pieces.find((p) => p.kind === "hit");
-  const cone = swing(hitter, ball);
-  const shadows = pieces.filter((p) => p.kind === "block").map((p) => shadow(ball, p));
+  const cone = swing(hitter, ball, shot);
+  const range = shot === "soft" ? SOFT_RANGE : Infinity;
+  const shadows = shot === "soft" ? [] : pieces.filter((p) => p.kind === "block").map((p) => shadow(ball, p));
   const ovals = pieces.filter((p) => p.kind === "def").map((p) => ({ id: p.id, ...reach(p) }));
-  let all = 0;
-  let open = 0;
+  let area = 0;
+  let blocked = 0;
+  let defended = 0;
   for (let x = STEP / 2; x < 9; x += STEP) {
     for (let y = STEP / 2; y < NET; y += STEP) {
-      all += 1;
-      if (
-        inWedge(ball, cone, x, y) &&
-        !shadows.some((s) => inWedge(ball, s, x, y)) &&
-        !ovals.some((o) => inReach(o, x, y))
-      ) open += 1;
+      if (!inWedge(ball, cone, x, y) || Math.hypot(x - ball.x, y - ball.y) > range) continue;
+      area += 1;
+      if (shadows.some((s) => inWedge(ball, s, x, y))) blocked += 1;
+      else if (ovals.some((o) => inReach(o, x, y))) defended += 1;
     }
   }
-  return { ball, hitter, cone, shadows, ovals, uncovered: Math.round((open / all) * 100) };
+  const covered = area ? Math.round(((blocked + defended) / area) * 100) : 0;
+  const block = area ? Math.min(covered, Math.round((blocked / area) * 100)) : 0;
+  return {
+    ball, hitter, cone, range, shadows, ovals,
+    hasShot: area > 0, covered, block, defenders: covered - block, open: area ? 100 - covered : 0,
+  };
 }

@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { START, analyse, inReach, inWedge, place, reach, shadow, swing } from "./court.mjs";
+import { SETUPS, analyse, inReach, inWedge, place, reach, shadow, swing, switchSetup } from "./court.mjs";
 
+const START = SETUPS.outside;
 const ball = { x: 4.5, y: 10 };
 
 test("a blocker hides the court straight behind them and nothing in front", () => {
@@ -66,4 +67,20 @@ test("pieces stay on their own side", () => {
   assert.ok(place(def, 4, 15).y < 9);
   assert.ok(place(b, 4, 2).y > 9);
   assert.equal(START.length, 13);
+});
+
+test("every setup has the same 13 pieces, legally placed, with a partly covered shot", () => {
+  const ids = START.map((p) => p.id).sort();
+  for (const pieces of Object.values(SETUPS)) {
+    assert.deepEqual(pieces.map((p) => p.id).sort(), ids);
+    for (const p of pieces) assert.deepEqual(place(p, p.x, p.y), p);
+    const v = analyse(pieces);
+    assert.ok(v.covered > 0 && v.covered < 100);
+  }
+});
+
+test("switching setup moves players but keeps defender reach", () => {
+  const tuned = START.map((p) => (p.id === "d6" ? { ...p, side: 3.1, forward: 0.9, x: 1 } : p));
+  const d6 = switchSetup(tuned, "middle").find((p) => p.id === "d6");
+  assert.deepEqual([d6.side, d6.forward, d6.x], [3.1, 0.9, 4.5]);
 });

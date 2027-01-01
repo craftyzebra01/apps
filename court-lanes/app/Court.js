@@ -1,11 +1,12 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { NET, START, analyse, place, wedgePoints } from "../lib/court.mjs";
+import { NET, SETUPS, analyse, place, switchSetup, wedgePoints } from "../lib/court.mjs";
 
 const PICK_DISTANCE = 1.1;
 const RADIUS = { ball: 0.26, block: 0.35, def: 0.42, hit: 0.42, mate: 0.42 };
 const ARROWS = { ArrowLeft: [-0.2, 0], ArrowRight: [0.2, 0], ArrowUp: [0, -0.2], ArrowDown: [0, 0.2] };
+const HITTERS = [["outside", "Outside"], ["middle", "Middle"], ["opposite", "Opposite"]];
 const SLIDERS = [
   { key: "side", label: "Sideways", min: 0.5, max: 3.5, step: 0.1, show: (v) => `${v.toFixed(1)} m` },
   { key: "forward", label: "Forward", min: 0.5, max: 4, step: 0.1, show: (v) => `${v.toFixed(1)} m` },
@@ -20,7 +21,8 @@ function nameOf(p) {
 }
 
 export default function Court() {
-  const [pieces, setPieces] = useState(START);
+  const [pieces, setPieces] = useState(SETUPS.outside);
+  const [setup, setSetup] = useState("outside");
   const [selectedId, setSelectedId] = useState("d5");
   const svg = useRef(null);
   const drag = useRef(null);
@@ -66,34 +68,43 @@ export default function Court() {
     change(p.id, (q) => place(q, q.x + step[0], q.y + step[1]));
   }
 
+  function choose(name) {
+    setSetup(name);
+    setPieces((all) => switchSetup(all, name));
+  }
+
   function reset() {
-    setPieces(START);
-    setSelectedId("d5");
+    setPieces(SETUPS[setup]);
   }
 
   const canSwap = selected?.kind === "def" || selected?.kind === "block";
 
   return (
     <main>
-      <header>
-        <p className="score">
-          {view.hasShot ? <><strong>{view.covered}%</strong> of hitting area covered</> : "No shot over the net from here"}
-        </p>
-        <div className="switch" role="group" aria-label="Type of shot">
-          <button aria-pressed={shot === "hard"} onClick={() => setShot("hard")}>Hard</button>
-          <button aria-pressed={shot === "soft"} onClick={() => setShot("soft")}>Soft</button>
-        </div>
-      </header>
+      <p className="score">
+        {view.hasShot ? <><strong>{view.covered}%</strong> of hitting area covered</> : "No shot over the net from here"}
+      </p>
       <ul className="key">
         <li><i className="k-shadow" />{shot === "soft" ? "Over the block" : `Block ${view.block}%`}</li>
         <li><i className="k-cover" />Defenders {view.defenders}%</li>
         <li><i className="k-open" />Open {view.open}%</li>
       </ul>
+      <div className="controls">
+        <div className="switch" role="group" aria-label="Hitter setup">
+          {HITTERS.map(([id, label]) => (
+            <button key={id} aria-pressed={setup === id} onClick={() => choose(id)}>{label}</button>
+          ))}
+        </div>
+        <div className="switch" role="group" aria-label="Type of shot">
+          <button aria-pressed={shot === "hard"} onClick={() => setShot("hard")}>Hard</button>
+          <button aria-pressed={shot === "soft"} onClick={() => setShot("soft")}>Soft</button>
+        </div>
+      </div>
 
       <svg
         ref={svg}
         className="court"
-        viewBox="-1.1 -0.8 11.2 19.6"
+        viewBox="-1.1 -0.2 11.2 18.4"
         role="group"
         aria-label="Volleyball court seen from above, defending team at the top"
         onPointerDown={down}

@@ -11,21 +11,42 @@ export const SOFT_RANGE = 5;
 
 const STEP = 0.25;
 
-export const START = [
-  { id: "a1", kind: "mate", label: "S", x: 5.8, y: 10.2 },
-  { id: "a2", kind: "mate", label: "M", x: 4.1, y: 10.6 },
-  { id: "a3", kind: "mate", label: "R", x: 7.9, y: 11.6 },
-  { id: "a4", kind: "mate", label: "L", x: 2.5, y: 13.2 },
-  { id: "a5", kind: "mate", label: "O", x: 6.1, y: 14.6 },
-  { id: "d1", kind: "def", label: "1", x: 1.2, y: 3.8, side: 1.4, forward: 1.8, turn: 0 },
-  { id: "d2", kind: "block", label: "2", x: 0.95, y: 8.7, side: 1.4, forward: 1.6, turn: 0 },
-  { id: "d3", kind: "block", label: "3", x: 2.0, y: 8.7, side: 1.4, forward: 1.6, turn: 0 },
-  { id: "d4", kind: "def", label: "4", x: 7.2, y: 6.5, side: 1.3, forward: 1.2, turn: 0 },
-  { id: "d5", kind: "def", label: "5", x: 7.6, y: 3.6, side: 1.4, forward: 2, turn: 25 },
-  { id: "d6", kind: "def", label: "6", x: 4.5, y: 1.6, side: 2, forward: 1.6, turn: 0 },
-  { id: "hit", kind: "hit", label: "H", x: 0, y: 11.3 },
-  { id: "ball", kind: "ball", label: "", x: 0.7, y: 10 },
-];
+const mate = (n, label, x, y) => ({ id: `a${n}`, kind: "mate", label, x, y });
+const def = (n, x, y, side, forward, turn = 0) => ({ id: `d${n}`, kind: "def", label: String(n), x, y, side, forward, turn });
+const block = (n, x) => ({ ...def(n, x, 8.7, 1.4, 1.6), kind: "block" });
+const hitter = (x, y) => ({ id: "hit", kind: "hit", label: "H", x, y });
+const ballAt = (x, y) => ({ id: "ball", kind: "ball", label: "", x, y });
+
+// Starting positions for each hitter. Defenders are numbered by rotation position, so
+// 1 and 2 are on the left of the screen because their team faces down it.
+export const SETUPS = {
+  outside: [
+    mate(1, "S", 5.8, 10.2), mate(2, "M", 4.1, 10.6), mate(3, "R", 7.9, 11.6), mate(4, "L", 2.5, 13.2), mate(5, "O", 6.1, 14.6),
+    def(1, 1.2, 3.8, 1.4, 1.8), block(2, 0.95), block(3, 2),
+    def(4, 7.2, 6.5, 1.3, 1.2), def(5, 7.6, 3.6, 1.4, 2, 25), def(6, 4.5, 1.6, 2, 1.6),
+    hitter(0, 11.3), ballAt(0.7, 10),
+  ],
+  middle: [
+    mate(1, "S", 6, 10), mate(2, "O", 1.2, 11.8), mate(3, "R", 8, 11.8), mate(4, "L", 3, 13.4), mate(5, "O", 6, 14.6),
+    def(1, 1.7, 4.2, 1.4, 1.8), def(2, 1.7, 7.6, 1.3, 1.2), block(3, 4.6),
+    def(4, 7.3, 7.6, 1.3, 1.2), def(5, 7.3, 4.2, 1.4, 2), def(6, 4.5, 1.6, 2, 1.6),
+    hitter(4.4, 11.2), ballAt(4.6, 9.8),
+  ],
+  opposite: [
+    mate(1, "S", 6, 10.2), mate(2, "M", 4.3, 10.6), mate(3, "O", 1.1, 11.6), mate(4, "L", 6.5, 13.2), mate(5, "O", 2.9, 14.6),
+    def(1, 1.4, 3.6, 1.4, 1.8, -25), def(2, 1.8, 6.5, 1.3, 1.2), block(3, 7),
+    block(4, 8.05), def(5, 7.8, 3.8, 1.4, 2), def(6, 4.5, 1.6, 2, 1.6),
+    hitter(9, 11.3), ballAt(8.3, 10),
+  ],
+};
+
+// Moves everyone to a setup but keeps how far each defender was set to reach.
+export function switchSetup(pieces, name) {
+  return SETUPS[name].map((p) => {
+    const old = pieces.find((q) => q.id === p.id);
+    return "side" in p && old ? { ...p, side: old.side, forward: old.forward } : p;
+  });
+}
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 

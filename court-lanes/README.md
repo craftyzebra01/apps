@@ -8,4 +8,7 @@ lanes the block leaves open and which of those no defender covers. Nothing is sa
 
 `npm test` checks the geometry, `npm run dev` starts it locally. No environment variables needed.
 
-Lanes are flat: heights, tips, rolls and shots over the block are not modelled yet.
+The hitting area is the part of the defending side the hitter can reach. The app splits
+it into block, defenders and open. Hard shots stop at the block. Soft shots (tips and
+rolls) go over it and land within 5 m of the ball. Angles and ranges are estimates, and
+heights are not modelled.

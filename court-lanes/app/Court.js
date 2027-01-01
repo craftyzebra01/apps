@@ -24,7 +24,8 @@ export default function Court() {
   const [selectedId, setSelectedId] = useState("d5");
   const svg = useRef(null);
   const drag = useRef(null);
-  const view = useMemo(() => analyse(pieces), [pieces]);
+  const [shot, setShot] = useState("hard");
+  const view = useMemo(() => analyse(pieces, shot), [pieces, shot]);
   const selected = pieces.find((p) => p.id === selectedId);
   const { ball, hitter, cone } = view;
 
@@ -75,13 +76,18 @@ export default function Court() {
   return (
     <main>
       <header>
-        <p className="score"><strong>{view.uncovered}%</strong> open and uncovered</p>
-        <button onClick={reset}>Reset</button>
+        <p className="score">
+          {view.hasShot ? <><strong>{view.covered}%</strong> of hitting area covered</> : "No shot over the net from here"}
+        </p>
+        <div className="switch" role="group" aria-label="Type of shot">
+          <button aria-pressed={shot === "hard"} onClick={() => setShot("hard")}>Hard</button>
+          <button aria-pressed={shot === "soft"} onClick={() => setShot("soft")}>Soft</button>
+        </div>
       </header>
       <ul className="key">
-        <li><i className="k-open" />Open</li>
-        <li><i className="k-cover" />Covered</li>
-        <li><i className="k-shadow" />Block shadow</li>
+        <li><i className="k-shadow" />{shot === "soft" ? "Over the block" : `Block ${view.block}%`}</li>
+        <li><i className="k-cover" />Defenders {view.defenders}%</li>
+        <li><i className="k-open" />Open {view.open}%</li>
       </ul>
 
       <svg
@@ -97,9 +103,12 @@ export default function Court() {
       >
         <defs>
           <clipPath id="their-court"><rect width="9" height={NET} /></clipPath>
+          <clipPath id="swing-area"><polygon points={wedgePoints(ball, cone)} /></clipPath>
           <clipPath id="their-side"><rect x="-3" y="-3" width="15" height={NET + 3} /></clipPath>
           <mask id="open-area" maskUnits="userSpaceOnUse" x="0" y="0" width="9" height={NET}>
-            <polygon points={wedgePoints(ball, cone)} fill="white" />
+            {shot === "soft"
+              ? <circle cx={ball.x} cy={ball.y} r={view.range} fill="white" clipPath="url(#swing-area)" />
+              : <polygon points={wedgePoints(ball, cone)} fill="white" />}
             {view.shadows.map((s, i) => <polygon key={i} points={wedgePoints(ball, s)} fill="black" />)}
             {view.ovals.map((o) => (
               <ellipse key={o.id} cx={o.x} cy={o.y} rx={o.rx} ry={o.ry} transform={`rotate(${o.turn} ${o.x} ${o.y})`} fill="black" />
@@ -150,11 +159,14 @@ export default function Court() {
       <section className="panel" aria-label="Selected piece">
         <div className="panel-top">
           <h2>{selected ? nameOf(selected) : "Tap a piece"}</h2>
-          {canSwap && (
-            <button onClick={() => change(selected.id, (p) => ({ ...p, kind: p.kind === "def" ? "block" : "def" }))}>
-              {selected.kind === "def" ? "Make blocker" : "Make defender"}
-            </button>
-          )}
+          <div className="actions">
+            {canSwap && (
+              <button onClick={() => change(selected.id, (p) => ({ ...p, kind: p.kind === "def" ? "block" : "def" }))}>
+                {selected.kind === "def" ? "Make blocker" : "Make defender"}
+              </button>
+            )}
+            <button onClick={reset}>Reset</button>
+          </div>
         </div>
         {selected?.kind === "def" ? (
           SLIDERS.map((s) => (
@@ -171,7 +183,9 @@ export default function Court() {
         ) : (
           <p className="hint">
             {selected?.kind === "hit" || selected?.kind === "ball"
-              ? "The hitter swings along the dashed line and can turn the shot 55° either way."
+              ? shot === "soft"
+                ? "Tips and rolls go over the block, up to 80° either side of the dashed line, and land within 5 m of the ball."
+                : "The hitter swings along the dashed line and can turn the shot 55° either way."
               : "Drag any piece to move it. Tap a defender to change how far they reach."}
           </p>
         )}

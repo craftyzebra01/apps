@@ -18,10 +18,16 @@ main {
   user-select: none; -webkit-user-select: none;
 }
 header, .panel-top { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+header { gap: 12px; }
+.score { line-height: 1.25; }
+.switch, .actions { display: flex; flex: none; gap: 8px; }
+.switch { gap: 0; border-radius: 10px; background: var(--button); }
+.switch button { background: none; color: var(--soft); }
+.switch button[aria-pressed="true"] { background: var(--ink); color: var(--page); }
 .score strong { font-size: 22px; font-variant-numeric: tabular-nums; }
 button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--button); color: var(--ink); font: inherit; font-weight: 500; touch-action: manipulation; }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--cover); outline-offset: 2px; }
-.key { display: flex; gap: 16px; padding: 0; list-style: none; font-size: 13px; color: var(--soft); }
+.key { display: flex; gap: 16px; font-variant-numeric: tabular-nums; padding: 0; list-style: none; font-size: 13px; color: var(--soft); }
 .key i { display: inline-block; width: 12px; height: 12px; margin-right: 6px; border-radius: 3px; vertical-align: -1px; }
 .k-open { background: var(--open); }
 .k-cover { background: color-mix(in srgb, var(--cover) 35%, var(--floor)); border: 1px solid var(--cover); }
